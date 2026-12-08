@@ -1,0 +1,226 @@
+import { CurrencyPipe } from '@angular/common';
+import { Component, computed, input, signal } from '@angular/core';
+
+/** Modelos de presentación; no representan contratos de la API ni autorizan operaciones. */
+export interface AdminProductView {
+  readonly id: string;
+  readonly name: string;
+  readonly categoryId: string;
+  readonly categoryName: string;
+  readonly priceUsd: number;
+  readonly active: boolean;
+}
+
+export interface AdminCategoryView {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly active: boolean;
+  /** Solo mostrar el total cuando proceda de una consulta autorizada y completa. */
+  readonly productCount?: number;
+}
+
+export interface AdminStockView {
+  readonly productId: string;
+  readonly productName: string;
+  readonly available: number;
+  readonly minimum: number;
+}
+
+type Section = 'productos' | 'categorias' | 'inventario';
+type StateFilter = 'todos' | 'activos' | 'inactivos';
+type StockFilter = 'todos' | 'bajos' | 'agotados';
+type CatalogLoadState = 'idle' | 'loading' | 'ready' | 'error' | 'forbidden';
+type StockStatus = 'error' | 'agotado' | 'bajo' | 'disponible';
+
+/** Unidad aislada: el contenedor autorizado aporta los datos; aquí nunca se consulta ni se modifica stock. */
+@Component({
+  selector: 'app-admin-catalog',
+  standalone: true,
+  imports: [CurrencyPipe],
+  template: `
+    <section class="management" aria-labelledby="catalog-title">
+      <header class="heading">
+        <div>
+          <p class="context">Licorería Junín Currinchero · Administración</p>
+          <h1 id="catalog-title">Productos, categorías e inventario</h1>
+          <p>Registros guardados en la base de datos.</p>
+        </div>
+      </header>
+
+      @switch (loadState()) {
+        @case ('idle') { <p class="notice" role="status">Consulta sin conectar. La información se mostrará cuando exista una integración autorizada.</p> }
+        @case ('loading') { <p class="notice" role="status">Cargando registros autorizados…</p> }
+        @case ('error') { <p class="notice error" role="alert">No se pudieron cargar los registros. Intente nuevamente desde el módulo autorizado.</p> }
+        @case ('forbidden') { <p class="notice error" role="alert">No tiene autorización para consultar estos registros.</p> }
+      }
+
+      @if (loadState() === 'ready') {
+      <nav class="sections" aria-label="Secciones de gestión">
+        <button type="button" [attr.aria-pressed]="section() === 'productos'" (click)="choose('productos')">Productos</button>
+        <button type="button" [attr.aria-pressed]="section() === 'categorias'" (click)="choose('categorias')">Categorías</button>
+        <button type="button" [attr.aria-pressed]="section() === 'inventario'" (click)="choose('inventario')">Inventario</button>
+      </nav>
+
+      <div class="toolbar">
+        <div class="field search">
+          <label for="catalog-search">Buscar {{ section() === 'inventario' ? 'producto en inventario' : section() === 'categorias' ? 'categoría' : 'producto' }}</label>
+          <input id="catalog-search" type="search" autocomplete="off" [value]="search()" (input)="updateSearch($event)" placeholder="Escriba un nombre" />
+        </div>
+        <div class="field">
+          <label for="catalog-filter">{{ section() === 'inventario' ? 'Existencias' : 'Estado' }}</label>
+          @if (section() === 'inventario') {
+            <select id="catalog-filter" [value]="stockFilter()" (change)="updateStockFilter($event)">
+              <option value="todos">Todos</option>
+              <option value="bajos">Stock bajo</option>
+              <option value="agotados">Agotados</option>
+            </select>
+          } @else {
+            <select id="catalog-filter" [value]="stateFilter()" (change)="updateStateFilter($event)">
+              <option value="todos">Todos</option>
+              <option value="activos">Activos</option>
+              <option value="inactivos">Inactivos</option>
+            </select>
+          }
+        </div>
+        @if (section() === 'productos') {
+          <div class="field">
+            <label for="catalog-category">Categoría</label>
+            <select id="catalog-category" [value]="categoryFilter()" (change)="updateCategoryFilter($event)">
+              <option value="">Todas</option>
+              @for (category of categories(); track category.id) {
+                <option [value]="category.id">{{ category.name }}</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+
+      @switch (section()) {
+        @case ('productos') {
+          <h2>Productos <small>{{ visibleProducts().length }} en esta consulta</small></h2>
+          @if (visibleProducts().length) {
+            <div class="table-scroll" role="region" aria-label="Listado de productos" tabindex="0">
+              <table><thead><tr><th scope="col">Producto</th><th scope="col">Categoría</th><th scope="col">Precio</th><th scope="col">Estado</th></tr></thead>
+                <tbody>@for (product of visibleProducts(); track product.id) {
+                  <tr><th scope="row">{{ product.name }}</th><td>{{ product.categoryName }}</td><td>{{ product.priceUsd | currency:'USD':'symbol':'1.2-2' }}</td><td><span class="status" [class.inactive]="!product.active">{{ product.active ? 'Activo' : 'Inactivo' }}</span></td></tr>
+                }</tbody>
+              </table>
+            </div>
+          } @else { <p class="empty" role="status">{{ products().length ? 'Ningún producto coincide con los filtros. Cambie la búsqueda o los filtros.' : noDataMessage }}</p> }
+        }
+        @case ('categorias') {
+          <h2>Categorías <small>{{ visibleCategories().length }} en esta consulta</small></h2>
+          @if (visibleCategories().length) {
+            <div class="table-scroll" role="region" aria-label="Listado de categorías" tabindex="0">
+              <table><thead><tr><th scope="col">Categoría</th><th scope="col">Descripción</th><th scope="col">Productos registrados</th><th scope="col">Estado</th></tr></thead>
+                <tbody>@for (category of visibleCategories(); track category.id) {
+                  <tr><th scope="row">{{ category.name }}</th><td>{{ category.description || 'Sin descripción' }}</td><td>{{ category.productCount ?? 'No disponible' }}</td><td><span class="status" [class.inactive]="!category.active">{{ category.active ? 'Activa' : 'Inactiva' }}</span></td></tr>
+                }</tbody>
+              </table>
+            </div>
+          } @else { <p class="empty" role="status">{{ categories().length ? 'Ninguna categoría coincide con los filtros. Cambie la búsqueda o los filtros.' : noDataMessage }}</p> }
+        }
+        @case ('inventario') {
+          <h2>Inventario <small>{{ visibleStock().length }} en esta consulta</small></h2>
+          <p class="hint">Existencias informativas. Las entradas, salidas, ajustes y movimientos requieren servicios autorizados del Backend.</p>
+          @if (invalidStockCount() > 0) {
+            <p class="notice error" role="alert">Hay {{ invalidStockCount() }} registro(s) de inventario con datos inconsistentes. Verifique la información en el servicio autorizado; no se consideran stock bajo ni agotado.</p>
+          }
+          @if (visibleStock().length) {
+            <div class="table-scroll" role="region" aria-label="Existencias por producto" tabindex="0">
+              <table><thead><tr><th scope="col">Producto</th><th scope="col">Disponible</th><th scope="col">Mínimo</th><th scope="col">Situación</th></tr></thead>
+                <tbody>@for (item of visibleStock(); track item.productId) {
+                  <tr><th scope="row">{{ item.productName }}</th><td>{{ item.available }}</td><td>{{ item.minimum }}</td><td><span class="status" [class.warning]="stockStatus(item) === 'bajo' || stockStatus(item) === 'agotado'" [class.invalid]="stockStatus(item) === 'error'">{{ stockLabel(item) }}</span></td></tr>
+                }</tbody>
+              </table>
+            </div>
+          } @else { <p class="empty" role="status">{{ stock().length ? 'Ningún producto coincide con los filtros. Cambie la búsqueda o los filtros.' : noDataMessage }}</p> }
+        }
+      }
+      }
+    </section>
+  `,
+  styleUrl: './admin-catalog.component.scss',
+})
+export class AdminCatalogComponent {
+  readonly products = input<readonly AdminProductView[]>([]);
+  readonly categories = input<readonly AdminCategoryView[]>([]);
+  readonly stock = input<readonly AdminStockView[]>([]);
+  /** El contenedor debe indicar 'ready' solo tras una consulta autorizada; no es una comprobación de permisos. */
+  readonly loadState = input<CatalogLoadState>('idle');
+  readonly noDataMessage = 'No hay registros en esta consulta.';
+
+  readonly section = signal<Section>('productos');
+  readonly search = signal('');
+  readonly stateFilter = signal<StateFilter>('todos');
+  readonly stockFilter = signal<StockFilter>('todos');
+  readonly categoryFilter = signal('');
+
+  readonly visibleProducts = computed(() => this.products().filter(product =>
+    this.matches(product.name) &&
+    (this.categoryFilter() === '' || product.categoryId === this.categoryFilter()) &&
+    (this.stateFilter() === 'todos' || product.active === (this.stateFilter() === 'activos'))
+  ));
+  readonly visibleCategories = computed(() => this.categories().filter(category =>
+    this.matches(category.name) &&
+    (this.stateFilter() === 'todos' || category.active === (this.stateFilter() === 'activos'))
+  ));
+  readonly visibleStock = computed(() => this.stock().filter(item =>
+    this.matches(item.productName) &&
+    (this.stockFilter() === 'todos' ||
+      (this.stockFilter() === 'agotados' ? this.stockStatus(item) === 'agotado' : this.stockStatus(item) === 'bajo'))
+  ));
+  readonly invalidStockCount = computed(() => this.stock().filter(item => this.stockStatus(item) === 'error').length);
+
+  stockStatus(item: AdminStockView): StockStatus {
+    if (!Number.isSafeInteger(item.available) || !Number.isSafeInteger(item.minimum) || item.available < 0 || item.minimum < 0) {
+      return 'error';
+    }
+    if (item.available === 0) return 'agotado';
+    if (item.available <= item.minimum) return 'bajo';
+    return 'disponible';
+  }
+
+  stockLabel(item: AdminStockView): string {
+    const labels: Record<StockStatus, string> = {
+      error: 'Dato inconsistente',
+      agotado: 'Agotado',
+      bajo: 'Stock bajo',
+      disponible: 'Disponible',
+    };
+    return labels[this.stockStatus(item)];
+  }
+
+  choose(section: Section): void {
+    this.section.set(section);
+    this.search.set('');
+    this.stateFilter.set('todos');
+    this.stockFilter.set('todos');
+    this.categoryFilter.set('');
+  }
+
+  updateSearch(event: Event): void {
+    if (event.target instanceof HTMLInputElement) this.search.set(event.target.value);
+  }
+
+  updateStateFilter(event: Event): void {
+    if (event.target instanceof HTMLSelectElement && ['todos', 'activos', 'inactivos'].includes(event.target.value)) {
+      this.stateFilter.set(event.target.value as StateFilter);
+    }
+  }
+
+  updateStockFilter(event: Event): void {
+    if (event.target instanceof HTMLSelectElement && ['todos', 'bajos', 'agotados'].includes(event.target.value)) {
+      this.stockFilter.set(event.target.value as StockFilter);
+    }
+  }
+
+  updateCategoryFilter(event: Event): void {
+    if (event.target instanceof HTMLSelectElement) this.categoryFilter.set(event.target.value);
+  }
+
+  private matches(name: string): boolean {
+    return name.toLocaleLowerCase('es').includes(this.search().trim().toLocaleLowerCase('es'));
+  }
+}

@@ -1,0 +1,262 @@
+import { Component, computed, signal } from '@angular/core';
+import {
+  AdminCatalogComponent,
+  AdminCategoryView,
+  AdminProductView,
+  AdminStockView,
+} from '../admin-catalog/admin-catalog.component';
+
+interface Categoria {
+  id: string;
+  nombre: string;
+  descripcion: string;
+  activo: boolean;
+}
+
+interface Producto {
+  id: string;
+  idCategoria: string;
+  categoria: string;
+  nombre: string;
+  precio: number;
+  activo: boolean;
+  stock: number;
+  minimo: number;
+}
+
+// Productos de demostración: nombre, categoría, presentación, precio, existencias y nombre del archivo.
+const DEMOSTRACION: readonly [string, string, string, string, number, string][] = [
+  ['Pilsener', 'Cervezas', '600 ml', '1.50', 24, 'pilsener'],
+  ['Casillero del Diablo', 'Vinos', '750 ml', '12.50', 8, 'casillero-del-diablo'],
+  ['Freixenet Cordon Negro', 'Vinos', '750 ml', '15.00', 5, 'freixenet-cordon-negro'],
+  ['Bacardi Carta Blanca', 'Licores', '750 ml', '14.00', 10, 'bacardi-carta-blanca'],
+  ['Bombay Sapphire', 'Licores', '750 ml', '28.00', 4, 'bombay-sapphire'],
+  ['Johnnie Walker Red Label', 'Licores', '750 ml', '22.00', 6, 'johnnie-walker-red-label'],
+  ['Jose Cuervo Especial', 'Licores', '750 ml', '21.00', 3, 'jose-cuervo-especial'],
+  ['Smirnoff', 'Licores', '750 ml', '13.00', 7, 'smirnoff'],
+  ['Torres 10', 'Licores', '700 ml', '24.00', 0, 'torres-10'],
+  ['Cristal Valle de Yunguilla', 'Licores', '750 ml', '8.00', 12, 'cristal-valle-de-yunguilla'],
+];
+
+const MENSAJES: Record<string, string> = {
+  credenciales_no_validas: 'Correo o contraseña no válidos, o la cuenta no tiene acceso administrativo.',
+  demasiados_intentos: 'Demasiados intentos. Espere unos minutos.',
+  sesion_no_valida: 'La sesión terminó. Inicie sesión nuevamente.',
+  sin_permiso: 'La cuenta no tiene permiso para esta operación.',
+  ya_existe: 'Ya existe un registro con ese nombre.',
+  entrada_invalida: 'Revise los datos ingresados.',
+  precio_invalido: 'El precio debe ser mayor que cero, con máximo dos decimales (use punto).',
+  existencias_invalidas: 'Las existencias deben ser un número entero entre 0 y 100000.',
+  imagen_invalida: 'La fotografía debe ser un archivo WEBP de máximo 500 KB.',
+  categoria_no_valida: 'Seleccione una categoría activa.',
+  no_disponible: 'El servicio no está disponible.',
+};
+
+class ErrorApi extends Error {
+  constructor(
+    readonly estado: number,
+    readonly codigo: string,
+  ) {
+    super(MENSAJES[codigo] ?? 'No se pudo completar la operación.');
+  }
+}
+
+@Component({
+  selector: 'app-panel',
+  imports: [AdminCatalogComponent],
+  templateUrl: './panel.component.html',
+  styleUrl: './panel.component.scss',
+})
+export class PanelComponent {
+  // La credencial vive solo en memoria: al recargar la página hay que volver a entrar.
+  private token = '';
+  readonly autenticado = signal(false);
+  readonly seccion = signal<'catalogo' | 'producto' | 'categoria'>('catalogo');
+  readonly vistaPrevia = signal('');
+  readonly ocupado = signal(false);
+  readonly aviso = signal('');
+  readonly error = signal('');
+  readonly categorias = signal<Categoria[]>([]);
+  readonly productos = signal<Producto[]>([]);
+
+  readonly vistaProductos = computed<AdminProductView[]>(() =>
+    this.productos().map((p) => ({
+      id: p.id,
+      name: p.nombre,
+      categoryId: p.idCategoria,
+      categoryName: p.categoria,
+      priceUsd: p.precio,
+      active: p.activo,
+    })),
+  );
+  readonly vistaCategorias = computed<AdminCategoryView[]>(() =>
+    this.categorias().map((c) => ({
+      id: c.id,
+      name: c.nombre,
+      description: c.descripcion,
+      active: c.activo,
+      productCount: this.productos().filter((p) => p.idCategoria === c.id).length,
+    })),
+  );
+  readonly vistaInventario = computed<AdminStockView[]>(() =>
+    this.productos().map((p) => ({ productId: p.id, productName: p.nombre, available: p.stock, minimum: p.minimo })),
+  );
+
+  readonly agotados = computed(() => this.productos().filter((p) => p.stock === 0).length);
+
+  ir(seccion: 'catalogo' | 'producto' | 'categoria'): void {
+    this.seccion.set(seccion);
+    this.vistaPrevia.set('');
+    this.error.set('');
+    this.aviso.set('');
+  }
+
+  previsualizar(evento: Event): void {
+    const archivo = (evento.target as HTMLInputElement).files?.[0];
+    URL.revokeObjectURL(this.vistaPrevia());
+    this.vistaPrevia.set(archivo ? URL.createObjectURL(archivo) : '');
+  }
+
+  entrar(evento: Event): void {
+    evento.preventDefault();
+    const formulario = evento.target as HTMLFormElement;
+    const datos = new FormData(formulario);
+    void this.ejecutar(async () => {
+      const { token } = await this.api<{ token: string }>('POST', 'sesion', {
+        correo: String(datos.get('correo')),
+        contrasena: String(datos.get('contrasena')),
+      });
+      this.token = token;
+      formulario.reset();
+      await this.recargar();
+      this.autenticado.set(true);
+    });
+  }
+
+  salir(): void {
+    void this.ejecutar(async () => {
+      await this.api('DELETE', 'sesion').finally(() => this.descartarSesion());
+    });
+  }
+
+  guardarCategoria(evento: Event): void {
+    evento.preventDefault();
+    const formulario = evento.target as HTMLFormElement;
+    const nombre = String(new FormData(formulario).get('nombre'));
+    void this.ejecutar(async () => {
+      await this.api('POST', 'categorias', { nombre });
+      formulario.reset();
+      await this.recargar();
+      this.aviso.set('Categoría registrada.');
+    });
+  }
+
+  guardarProducto(evento: Event): void {
+    evento.preventDefault();
+    const formulario = evento.target as HTMLFormElement;
+    const datos = new FormData(formulario);
+    void this.ejecutar(async () => {
+      await this.api('POST', 'productos', {
+        idCategoria: String(datos.get('idCategoria')),
+        nombre: String(datos.get('nombre')),
+        presentacion: String(datos.get('presentacion')),
+        precio: String(datos.get('precio')).trim(),
+        stock: Number(datos.get('stock')),
+        imagenBase64: await this.leerImagen(datos.get('imagen') as File),
+      });
+      formulario.reset();
+      await this.recargar();
+      this.aviso.set('Producto registrado.');
+    });
+  }
+
+  cargarDemostracion(evento: Event): void {
+    const entrada = evento.target as HTMLInputElement;
+    const archivos = new Map(Array.from(entrada.files ?? [], (f) => [f.name.toLowerCase(), f]));
+    entrada.value = '';
+    void this.ejecutar(async () => {
+      const faltan = DEMOSTRACION.filter((p) => !archivos.has(`${p[5]}.webp`)).map((p) => `${p[5]}.webp`);
+      if (faltan.length) {
+        this.error.set(`Seleccione las diez imágenes a la vez. Faltan: ${faltan.join(', ')}`);
+        return;
+      }
+      await this.recargar();
+      let creados = 0;
+      for (const [nombre, categoria, presentacion, precio, stock, archivo] of DEMOSTRACION) {
+        if (this.productos().some((p) => p.nombre === nombre)) continue;
+        let idCategoria = this.categorias().find((c) => c.nombre === categoria)?.id;
+        if (!idCategoria) {
+          idCategoria = (await this.api<{ id: string }>('POST', 'categorias', { nombre: categoria, datoPrueba: true })).id;
+          await this.recargar();
+        }
+        await this.api('POST', 'productos', {
+          idCategoria,
+          nombre,
+          presentacion,
+          precio,
+          stock,
+          datoPrueba: true,
+          imagenBase64: await this.leerImagen(archivos.get(`${archivo}.webp`)!),
+        });
+        creados += 1;
+        this.aviso.set(`Registrando productos de demostración: ${creados}`);
+      }
+      await this.recargar();
+      this.aviso.set(`Demostración: ${creados} productos registrados, ${DEMOSTRACION.length - creados} ya existían.`);
+    });
+  }
+
+  private async ejecutar(trabajo: () => Promise<void>): Promise<void> {
+    if (this.ocupado()) return;
+    this.ocupado.set(true);
+    this.error.set('');
+    this.aviso.set('');
+    try {
+      await trabajo();
+    } catch (error) {
+      if (error instanceof ErrorApi && error.codigo === 'sesion_no_valida') this.descartarSesion();
+      this.error.set(error instanceof ErrorApi ? error.message : 'No se pudo conectar con el servicio.');
+    } finally {
+      this.ocupado.set(false);
+    }
+  }
+
+  private descartarSesion(): void {
+    this.token = '';
+    this.autenticado.set(false);
+    this.seccion.set('catalogo');
+    this.categorias.set([]);
+    this.productos.set([]);
+  }
+
+  private async recargar(): Promise<void> {
+    const datos = await this.api<{ categorias: Categoria[]; productos: Producto[] }>('GET', 'catalogo');
+    this.categorias.set(datos.categorias);
+    this.productos.set(datos.productos);
+  }
+
+  private async api<T>(metodo: string, ruta: string, cuerpo?: object): Promise<T> {
+    const respuesta = await fetch(`/api/admin/${ruta}`, {
+      method: metodo,
+      headers: {
+        ...(cuerpo && { 'Content-Type': 'application/json' }),
+        ...(this.token && { Authorization: `Bearer ${this.token}` }),
+      },
+      body: cuerpo && JSON.stringify(cuerpo),
+      signal: AbortSignal.timeout(15000),
+    });
+    const contenido = respuesta.status === 204 ? {} : await respuesta.json().catch(() => ({}));
+    if (!respuesta.ok) throw new ErrorApi(respuesta.status, (contenido as { error?: string }).error ?? 'no_disponible');
+    return contenido as T;
+  }
+
+  private leerImagen(archivo: File): Promise<string> {
+    if (!archivo || archivo.size > 500 * 1024) return Promise.reject(new ErrorApi(400, 'imagen_invalida'));
+    return new Promise((resolver, rechazar) => {
+      const lector = new FileReader();
+      lector.onload = () => resolver(String(lector.result).split(',')[1] ?? '');
+      lector.onerror = () => rechazar(new ErrorApi(400, 'imagen_invalida'));
+      lector.readAsDataURL(archivo);
+    });
+  }
+}

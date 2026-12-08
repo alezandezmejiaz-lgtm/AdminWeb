@@ -1,0 +1,59 @@
+:host { display: block; }
+
+h1 { margin: 0 0 1rem; font-size: 1.6rem; }
+h2 { margin: 0; font-size: 1.15rem; }
+.ayuda { margin: .25rem 0 0; color: var(--texto-secundario); }
+form { display: grid; gap: 1rem; align-content: start; }
+label { display: grid; gap: .3rem; font-weight: 600; }
+input, select { width: 100%; min-width: 0; min-height: 44px; padding: .55rem .75rem; font: inherit; color: var(--texto); background: #fff; border: 1px solid #8794a6; border-radius: 8px; }
+:is(input, select, button):focus-visible, .btn:focus-within { outline: 3px solid var(--primario); outline-offset: 2px; }
+button { font: inherit; cursor: pointer; }
+button:disabled { opacity: .55; cursor: wait; }
+.btn { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; padding: .6rem 1.25rem; font-weight: 600; color: #fff; background: var(--primario); border: 1px solid var(--primario); border-radius: 8px; cursor: pointer; }
+.btn.secundario { color: var(--primario); background: #fff; white-space: nowrap; }
+.btn.inactivo { opacity: .55; }
+.oculto { position: absolute; width: 1px; height: 1px; min-height: 0; opacity: 0; }
+
+.acceso { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+.marca { display: flex; flex-direction: column; justify-content: center; gap: 1rem; padding: 4rem; color: #d6e1ee; background: var(--lateral); }
+.marca img { width: 180px; }
+.marca h1 { margin: 0; font-size: 2.4rem; color: #fff; }
+.formulario-acceso { display: grid; place-items: center; padding: 2rem; background: #fff; }
+.formulario-acceso form { width: min(100%, 380px); }
+
+.estructura { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh; }
+aside { position: sticky; top: 0; display: flex; flex-direction: column; gap: 1rem; height: 100vh; padding: 1.25rem 1rem; color: #d6e1ee; background: var(--lateral); }
+.identidad { display: grid; justify-items: center; gap: .5rem; padding-bottom: 1rem; border-bottom: 1px solid #3b4c60; }
+.identidad img { width: 112px; }
+nav { display: grid; gap: .35rem; }
+nav button, .salir { min-height: 44px; padding: .6rem .9rem; text-align: left; color: #d6e1ee; background: transparent; border: 0; border-radius: 8px; }
+nav button:hover, .salir:hover { background: #3b4c60; }
+nav button[aria-current='page'] { color: #fff; font-weight: 600; background: var(--primario); }
+.salir { margin-top: auto; border: 1px solid #3b4c60; text-align: center; }
+
+.contenido { width: 100%; max-width: 1180px; margin: 0 auto; padding: 1.75rem; }
+.tarjeta { margin: 0 0 1rem; padding: 1.25rem; background: #fff; border: 1px solid var(--borde); border-radius: 12px; }
+.resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.resumen article { display: grid; }
+.resumen span { color: var(--texto-secundario); }
+.resumen strong { font-size: 1.8rem; }
+.demostracion { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }
+.listado { padding: 0; }
+
+.producto { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+fieldset { display: grid; gap: 1rem; min-width: 0; margin: 0 0 1rem; }
+legend { float: left; width: 100%; padding: 0; font-weight: 700; font-size: 1.05rem; }
+.pareja { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.vista-previa { display: grid; place-items: center; height: 220px; color: var(--texto-secundario); background: var(--fondo); border: 1px dashed #8794a6; border-radius: 8px; }
+.vista-previa img { max-width: 100%; max-height: 200px; }
+.columna > .btn { width: 100%; }
+.estrecho { max-width: 460px; }
+.lista { padding-left: 2.5rem; }
+.mensaje { margin: 0 0 1rem; padding: .75rem 1rem; color: #2e7d32; background: #e8f5e9; border-left: 4px solid #2e7d32; border-radius: 6px; }
+.mensaje.error { color: #c62828; background: #fdebec; border-color: #c62828; }
+
+@media (max-width: 900px) {
+  .acceso, .estructura, .producto, .pareja, .resumen { grid-template-columns: 1fr; }
+  aside { position: static; height: auto; }
+  .marca { padding: 2rem; }
+}

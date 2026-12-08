@@ -1,0 +1,139 @@
+@if (!autenticado()) {
+  <main class="acceso">
+    <section class="marca">
+      <img src="logo-licoreria-junin-currinchero.png" alt="Licorería Junín Currinchero" />
+      <h1>Panel administrativo</h1>
+      <p>Productos, categorías e inventario del local en Junín, Manabí.</p>
+    </section>
+    <section class="formulario-acceso">
+      <form (submit)="entrar($event)">
+        <h2>Iniciar sesión</h2>
+        <p class="ayuda">Acceso exclusivo para el Administrador.</p>
+        @if (error()) {
+          <p class="mensaje error" role="alert">{{ error() }}</p>
+        }
+        <label>Correo <input name="correo" type="email" autocomplete="username" maxlength="150" required /></label>
+        <label>Contraseña <input name="contrasena" type="password" autocomplete="current-password" required /></label>
+        <button class="btn" type="submit" [disabled]="ocupado()">{{ ocupado() ? 'Comprobando…' : 'Entrar' }}</button>
+      </form>
+    </section>
+  </main>
+} @else {
+  <div class="estructura">
+    <aside>
+      <div class="identidad">
+        <img src="logo-licoreria-junin-currinchero.png" alt="Licorería Junín Currinchero" />
+        <span>Administración</span>
+      </div>
+      <nav aria-label="Menú principal">
+        <button type="button" [attr.aria-current]="seccion() === 'catalogo' ? 'page' : null" (click)="ir('catalogo')">
+          Catálogo
+        </button>
+        <button type="button" [attr.aria-current]="seccion() === 'producto' ? 'page' : null" (click)="ir('producto')">
+          Nuevo producto
+        </button>
+        <button type="button" [attr.aria-current]="seccion() === 'categoria' ? 'page' : null" (click)="ir('categoria')">
+          Nueva categoría
+        </button>
+      </nav>
+      <button type="button" class="salir" [disabled]="ocupado()" (click)="salir()">Cerrar sesión</button>
+    </aside>
+
+    <main class="contenido">
+      @if (error()) {
+        <p class="mensaje error" role="alert">{{ error() }}</p>
+      }
+      @if (aviso()) {
+        <p class="mensaje" role="status">{{ aviso() }}</p>
+      }
+
+      @switch (seccion()) {
+        @case ('catalogo') {
+          <div class="resumen">
+            <article class="tarjeta"><span>Productos</span><strong>{{ productos().length }}</strong></article>
+            <article class="tarjeta"><span>Categorías</span><strong>{{ categorias().length }}</strong></article>
+            <article class="tarjeta"><span>Agotados</span><strong>{{ agotados() }}</strong></article>
+          </div>
+          <section class="tarjeta demostracion">
+            <div>
+              <h2>Productos de demostración</h2>
+              <p class="ayuda">
+                Seleccione a la vez las diez imágenes originales. Se registran como datos de prueba; los existentes se omiten.
+              </p>
+            </div>
+            <label class="btn secundario" [class.inactivo]="ocupado()">
+              Elegir las 10 imágenes
+              <input class="oculto" type="file" accept="image/webp" multiple [disabled]="ocupado()" (change)="cargarDemostracion($event)" />
+            </label>
+          </section>
+          <div class="tarjeta listado">
+            <app-admin-catalog
+              loadState="ready"
+              [products]="vistaProductos()"
+              [categories]="vistaCategorias()"
+              [stock]="vistaInventario()"
+            />
+          </div>
+        }
+        @case ('producto') {
+          <h1>Nuevo producto</h1>
+          <form class="producto" (submit)="guardarProducto($event)" (reset)="vistaPrevia.set('')">
+            <div class="columna">
+              <fieldset class="tarjeta">
+                <legend>Información general</legend>
+                <label>Nombre <input name="nombre" maxlength="150" required /></label>
+                <div class="pareja">
+                  <label>
+                    Categoría
+                    <select name="idCategoria" required>
+                      <option value="">Seleccione</option>
+                      @for (c of categorias(); track c.id) {
+                        <option [value]="c.id">{{ c.nombre }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label>Presentación <input name="presentacion" maxlength="100" placeholder="750 ml" required /></label>
+                </div>
+              </fieldset>
+              <fieldset class="tarjeta">
+                <legend>Precio y existencias</legend>
+                <div class="pareja">
+                  <label>Precio (USD) <input name="precio" inputmode="decimal" placeholder="12.50" required /></label>
+                  <label>Existencias <input name="stock" type="number" min="0" max="100000" step="1" required /></label>
+                </div>
+              </fieldset>
+            </div>
+            <div class="columna">
+              <fieldset class="tarjeta">
+                <legend>Fotografía</legend>
+                <div class="vista-previa">
+                  @if (vistaPrevia()) {
+                    <img [src]="vistaPrevia()" alt="Vista previa de la fotografía" />
+                  } @else {
+                    <span>Sin imagen seleccionada</span>
+                  }
+                </div>
+                <label>Archivo WEBP (máx. 500 KB) <input name="imagen" type="file" accept="image/webp" required (change)="previsualizar($event)" /></label>
+              </fieldset>
+              <button class="btn" type="submit" [disabled]="ocupado()">Registrar producto</button>
+            </div>
+          </form>
+        }
+        @case ('categoria') {
+          <h1>Nueva categoría</h1>
+          <form class="tarjeta estrecho" (submit)="guardarCategoria($event)">
+            <label>Nombre <input name="nombre" maxlength="100" required /></label>
+            <button class="btn" type="submit" [disabled]="ocupado()">Registrar categoría</button>
+          </form>
+          @if (categorias().length) {
+            <ul class="tarjeta estrecho lista" aria-label="Categorías registradas">
+              @for (c of categorias(); track c.id) {
+                <li>{{ c.nombre }}</li>
+              }
+            </ul>
+          }
+        }
+      }
+    </main>
+  </div>
+}
