@@ -70,6 +70,9 @@ class ErrorApi extends Error {
 export class PanelComponent {
   // La credencial vive solo en memoria: al recargar la página hay que volver a entrar.
   private token = '';
+  // Revelación inicial: una vez por arranque; se omite con movimiento reducido.
+  readonly intro = signal(typeof window !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  private readonly finIntro = setTimeout(() => this.intro.set(false), 3000);
   readonly autenticado = signal(false);
   readonly seccion = signal<'catalogo' | 'producto' | 'categoria'>('catalogo');
   readonly vistaPrevia = signal('');

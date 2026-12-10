@@ -1,3 +1,8 @@
+@if (intro()) {
+  <div class="revelacion" aria-hidden="true">
+    <img src="intro/revelacion-currinchero.gif" alt="" (error)="intro.set(false)" />
+  </div>
+}
 @if (!autenticado()) {
   <main class="acceso">
     <div class="acceso-tarjeta">

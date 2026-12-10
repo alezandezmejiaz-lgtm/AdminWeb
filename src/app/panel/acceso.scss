@@ -33,3 +33,6 @@
   .formulario-acceso { padding: 24px; }
   .logo-acceso { display: block; }
 }
+
+.revelacion { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: #000; }
+.revelacion img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
