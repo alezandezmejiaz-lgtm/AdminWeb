@@ -65,7 +65,7 @@ class ErrorApi extends Error {
   selector: 'app-panel',
   imports: [AdminCatalogComponent],
   templateUrl: './panel.component.html',
-  styleUrl: './panel.component.scss',
+  styleUrls: ['./panel.component.scss', './acceso.scss'],
 })
 export class PanelComponent {
   // La credencial vive solo en memoria: al recargar la página hay que volver a entrar.

@@ -1,22 +1,52 @@
 @if (!autenticado()) {
   <main class="acceso">
-    <section class="marca">
-      <img src="logo-licoreria-junin-currinchero.png" alt="Licorería Junín Currinchero" />
-      <h1>Panel administrativo</h1>
-      <p>Productos, categorías e inventario del local en Junín, Manabí.</p>
-    </section>
-    <section class="formulario-acceso">
-      <form (submit)="entrar($event)">
-        <h2>Iniciar sesión</h2>
-        <p class="ayuda">Acceso exclusivo para el Administrador.</p>
-        @if (error()) {
-          <p class="mensaje error" role="alert">{{ error() }}</p>
-        }
-        <label>Correo <input name="correo" type="email" autocomplete="username" maxlength="150" required /></label>
-        <label>Contraseña <input name="contrasena" type="password" autocomplete="current-password" required /></label>
-        <button class="btn" type="submit" [disabled]="ocupado()">{{ ocupado() ? 'Comprobando…' : 'Entrar' }}</button>
-      </form>
-    </section>
+    <div class="acceso-tarjeta">
+      <section class="marca" aria-label="Licorería Junín Currinchero">
+        <img src="logo-licoreria-junin-currinchero.png" alt="Logotipo de Licorería Junín Currinchero" width="110" />
+        <p class="marca-nombre">Licorería Junín Currinchero</p>
+        <h2>Gestiona tu negocio con claridad.</h2>
+        <p class="marca-descripcion">Pedidos, inventario y ventas en un mismo panel administrativo.</p>
+        <div class="marca-modulos" aria-label="Módulos administrativos">
+          <span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9" />
+            </svg>
+            Inventario
+          </span>
+          <span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M4 20V4m0 16h16M8 16v-4m5 4V7m5 9v-6" />
+            </svg>
+            Reportes
+          </span>
+        </div>
+      </section>
+      <section class="formulario-acceso" aria-labelledby="titulo-acceso">
+        <form (submit)="entrar($event)">
+          <img class="logo-acceso" src="logo-licoreria-junin-currinchero.png" alt="Logotipo de Licorería Junín Currinchero" width="96" />
+          <p class="formulario-marca">Licorería Junín Currinchero</p>
+          <small class="etiqueta-acceso">ACCESO ADMINISTRATIVO</small>
+          <h1 id="titulo-acceso">Bienvenido de nuevo</h1>
+          <p class="ayuda">Acceso exclusivo al Administrador.</p>
+          @if (error()) {
+            <p class="mensaje error" role="alert">{{ error() }}</p>
+          }
+          <label>Correo electrónico <input name="correo" type="email" autocomplete="username" maxlength="150" required /></label>
+          <label>Contraseña <input name="contrasena" type="password" autocomplete="current-password" required /></label>
+          <button class="btn" type="submit" [disabled]="ocupado()">{{ ocupado() ? 'Comprobando…' : 'Iniciar sesión' }}</button>
+          <button #botonRecuperacion class="recuperacion" type="button" aria-haspopup="dialog" (click)="recuperacionDialog.showModal()">Recuperación de contraseña</button>
+        </form>
+      </section>
+    </div>
+    <dialog #recuperacionDialog class="dialogo-recuperacion" aria-labelledby="titulo-recuperacion" (close)="botonRecuperacion.focus()">
+      <div class="cabecera-recuperacion">
+        <h2 id="titulo-recuperacion">Recuperar contraseña</h2>
+        <form method="dialog">
+          <button class="cerrar-recuperacion" type="submit">Cerrar <span aria-hidden="true">×</span></button>
+        </form>
+      </div>
+      <p>La recuperación de contraseña aún no está disponible. No se envía ningún correo ni se cambia la contraseña.</p>
+    </dialog>
   </main>
 } @else {
   <div class="estructura">

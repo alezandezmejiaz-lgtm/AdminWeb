@@ -14,13 +14,6 @@ button:disabled { opacity: .55; cursor: wait; }
 .btn.inactivo { opacity: .55; }
 .oculto { position: absolute; width: 1px; height: 1px; min-height: 0; opacity: 0; }
 
-.acceso { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
-.marca { display: flex; flex-direction: column; justify-content: center; gap: 1rem; padding: 4rem; color: #d6e1ee; background: var(--lateral); }
-.marca img { width: 180px; }
-.marca h1 { margin: 0; font-size: 2.4rem; color: #fff; }
-.formulario-acceso { display: grid; place-items: center; padding: 2rem; background: #fff; }
-.formulario-acceso form { width: min(100%, 380px); }
-
 .estructura { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh; }
 aside { position: sticky; top: 0; display: flex; flex-direction: column; gap: 1rem; height: 100vh; padding: 1.25rem 1rem; color: #d6e1ee; background: var(--lateral); }
 .identidad { display: grid; justify-items: center; gap: .5rem; padding-bottom: 1rem; border-bottom: 1px solid #3b4c60; }
@@ -53,7 +46,6 @@ legend { float: left; width: 100%; padding: 0; font-weight: 700; font-size: 1.05
 .mensaje.error { color: #c62828; background: #fdebec; border-color: #c62828; }
 
 @media (max-width: 900px) {
-  .acceso, .estructura, .producto, .pareja, .resumen { grid-template-columns: 1fr; }
+  .estructura, .producto, .pareja, .resumen { grid-template-columns: 1fr; }
   aside { position: static; height: auto; }
-  .marca { padding: 2rem; }
 }

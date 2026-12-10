@@ -1,0 +1,35 @@
+.acceso { display: grid; place-items: center; min-height: 100dvh; padding: 2rem; }
+.acceso-tarjeta { display: grid; grid-template-columns: 1fr 1fr; width: min(100%, 1100px); min-height: 582px; overflow: hidden; border-radius: 12px; box-shadow: 0 18px 48px #16253a1a; }
+.marca { display: flex; flex-direction: column; justify-content: center; gap: 0; padding: 3rem 2.8rem; color: #d6e1ee; background: var(--lateral); }
+.marca-nombre { margin: 0 0 2.7rem; color: #fff; font-weight: 700; }
+.marca h2 { margin: 0 0 1.1rem; color: #fff; font-size: 2.375rem; line-height: 1.18; }
+.marca-descripcion { margin: 0 0 .75rem; font-size: .875rem; }
+.marca-modulos { display: flex; flex-wrap: wrap; gap: 1.5rem; color: #a6b8cd; font-size: .875rem; }
+.marca-modulos span { display: flex; align-items: center; gap: .4rem; }
+.formulario-acceso { display: grid; align-items: center; padding: 3rem clamp(2rem, 6vw, 5rem); background: #fff; }
+.logo-acceso { display: none; width: 96px; height: auto; }
+.formulario-marca { color: var(--primario); font-size: 1.2rem; font-weight: 700; }
+.etiqueta-acceso { color: var(--texto-secundario); font-size: .7rem; }
+.acceso h1 { margin: 0 0 -1.25rem; font-size: 1.6rem; line-height: 1.2; }
+.acceso input { border-color: #778497; }
+.acceso .btn { width: 100%; }
+.recuperacion { min-height: 44px; margin-top: -.75rem; color: var(--primario); font-weight: 600; background: none; border: 0; }
+.dialogo-recuperacion { width: min(45rem, calc(100% - 2rem)); max-width: none; margin: auto; padding: 1.5rem; color: var(--texto); background: #fff; border: 1px solid var(--borde); border-radius: 12px; }
+.dialogo-recuperacion::backdrop { background: rgb(23 40 61 / .55); }
+.cabecera-recuperacion { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--borde); }
+.cabecera-recuperacion h2 { font-size: 1.25rem; font-weight: 700; }
+.cerrar-recuperacion { min-width: 44px; min-height: 44px; padding: .5rem .75rem; color: var(--texto); background: #fff; border: 1px solid var(--borde); border-radius: 8px; }
+.dialogo-recuperacion p { margin: 1rem 0 0; }
+
+@media (min-width: 701px) and (max-width: 1199px) {
+  .marca { padding-right: clamp(1.5rem, 3vw, 2.8rem); padding-left: clamp(1.5rem, 3vw, 2.8rem); }
+  .marca h2 { font-size: clamp(1.875rem, 3vw, 2.375rem); }
+}
+
+@media (max-width: 700px) {
+  .acceso { padding: 16px; }
+  .acceso-tarjeta { grid-template-columns: 1fr; min-height: 0; }
+  .marca { display: none; }
+  .formulario-acceso { padding: 24px; }
+  .logo-acceso { display: block; }
+}
