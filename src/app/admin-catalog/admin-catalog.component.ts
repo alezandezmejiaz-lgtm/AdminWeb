@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 
 /** Modelos de presentación; no representan contratos de la API ni autorizan operaciones. */
 export interface AdminProductView {
@@ -103,7 +103,7 @@ type StockStatus = 'error' | 'agotado' | 'bajo' | 'disponible';
             <div class="table-scroll" role="region" aria-label="Listado de productos" tabindex="0">
               <table><thead><tr><th scope="col">Producto</th><th scope="col">Categoría</th><th scope="col">Precio</th><th scope="col">Estado</th></tr></thead>
                 <tbody>@for (product of visibleProducts(); track product.id) {
-                  <tr><th scope="row">{{ product.name }}</th><td>{{ product.categoryName }}</td><td>{{ product.priceUsd | currency:'USD':'symbol':'1.2-2' }}</td><td><span class="status" [class.inactive]="!product.active">{{ product.active ? 'Activo' : 'Inactivo' }}</span></td></tr>
+                  <tr><th scope="row">{{ product.name }}</th><td>{{ product.categoryName }}</td><td>{{ product.priceUsd | currency:'USD':'symbol':'1.2-2' }}</td><td><span class="status" [class.inactive]="!product.active">{{ product.active ? 'Activo' : 'Inactivo' }}</span> <button type="button" class="cambiar-estado" (click)="toggleProduct.emit({ id: product.id, active: !product.active })">{{ product.active ? 'Desactivar' : 'Activar' }}</button></td></tr>
                 }</tbody>
               </table>
             </div>
@@ -145,6 +145,8 @@ type StockStatus = 'error' | 'agotado' | 'bajo' | 'disponible';
 })
 export class AdminCatalogComponent {
   readonly products = input<readonly AdminProductView[]>([]);
+  /** Solicita activar o desactivar; el contenedor llama al Backend, que autoriza la operación. */
+  readonly toggleProduct = output<{ id: string; active: boolean }>();
   readonly categories = input<readonly AdminCategoryView[]>([]);
   readonly stock = input<readonly AdminStockView[]>([]);
   /** El contenedor debe indicar 'ready' solo tras una consulta autorizada; no es una comprobación de permisos. */

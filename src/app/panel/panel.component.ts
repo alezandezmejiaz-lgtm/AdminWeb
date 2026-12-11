@@ -142,6 +142,14 @@ export class PanelComponent {
     });
   }
 
+  cambiarEstado({ id, active }: { id: string; active: boolean }): void {
+    void this.ejecutar(async () => {
+      await this.api('PATCH', `productos/${id}`, { activo: active });
+      await this.recargar();
+      this.aviso.set(active ? 'Producto activado.' : 'Producto desactivado.');
+    });
+  }
+
   guardarCategoria(evento: Event): void {
     evento.preventDefault();
     const formulario = evento.target as HTMLFormElement;

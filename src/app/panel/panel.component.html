@@ -107,6 +107,7 @@
               [products]="vistaProductos()"
               [categories]="vistaCategorias()"
               [stock]="vistaInventario()"
+              (toggleProduct)="cambiarEstado($event)"
             />
           </div>
         }
