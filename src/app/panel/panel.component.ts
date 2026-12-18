@@ -5,6 +5,7 @@ import {
   AdminProductView,
   AdminStockView,
 } from '../admin-catalog/admin-catalog.component';
+import { AdminOrdersComponent } from '../admin-orders/admin-orders.component';
 
 interface Categoria {
   id: string;
@@ -63,7 +64,7 @@ class ErrorApi extends Error {
 
 @Component({
   selector: 'app-panel',
-  imports: [AdminCatalogComponent],
+  imports: [AdminCatalogComponent, AdminOrdersComponent],
   templateUrl: './panel.component.html',
   styleUrls: ['./panel.component.scss', './acceso.scss'],
 })
@@ -74,7 +75,8 @@ export class PanelComponent {
   readonly intro = signal(typeof window !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   private readonly finIntro = setTimeout(() => this.intro.set(false), 3000);
   readonly autenticado = signal(false);
-  readonly seccion = signal<'catalogo' | 'producto' | 'categoria'>('catalogo');
+  readonly seccion = signal<'catalogo' | 'producto' | 'categoria' | 'pedidos'>('catalogo');
+  readonly pedidoOcupado = signal(false);
   readonly vistaPrevia = signal('');
   readonly ocupado = signal(false);
   readonly aviso = signal('');
@@ -107,7 +109,8 @@ export class PanelComponent {
 
   readonly agotados = computed(() => this.productos().filter((p) => p.stock === 0).length);
 
-  ir(seccion: 'catalogo' | 'producto' | 'categoria'): void {
+  ir(seccion: 'catalogo' | 'producto' | 'categoria' | 'pedidos'): void {
+    if (this.pedidoOcupado()) return;
     this.seccion.set(seccion);
     this.vistaPrevia.set('');
     this.error.set('');
@@ -137,6 +140,7 @@ export class PanelComponent {
   }
 
   salir(): void {
+    if (this.pedidoOcupado()) return;
     void this.ejecutar(async () => {
       await this.api('DELETE', 'sesion').finally(() => this.descartarSesion());
     });
@@ -234,6 +238,7 @@ export class PanelComponent {
 
   private descartarSesion(): void {
     this.token = '';
+    this.pedidoOcupado.set(false);
     this.autenticado.set(false);
     this.seccion.set('catalogo');
     this.categorias.set([]);
@@ -244,6 +249,15 @@ export class PanelComponent {
     const datos = await this.api<{ categorias: Categoria[]; productos: Producto[] }>('GET', 'catalogo');
     this.categorias.set(datos.categorias);
     this.productos.set(datos.productos);
+  }
+
+  credencialPedidos(): string {
+    return this.token;
+  }
+
+  sesionPedidosVencida(): void {
+    this.descartarSesion();
+    this.error.set('La sesión terminó. Inicie sesión nuevamente.');
   }
 
   private async api<T>(metodo: string, ruta: string, cuerpo?: object): Promise<T> {

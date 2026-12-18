@@ -1,0 +1,87 @@
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PanelComponent } from './panel.component';
+
+// Dobles HTTP declarados: no se abre sesión real ni se consulta la base de datos.
+const TOKEN_FICTICIO = 'credencial-ficticia-de-prueba';
+const resumen = {
+  id_pedido: '12', codigo: 'PED-FICTICIO', estado: 'pendiente', modalidad_entrega: 'retiro',
+  fecha_pedido: '2026-12-17T15:00:00.000Z', total: '17.50',
+  usuario: { id_usuario: '7', nombre_completo: 'Persona ficticia' },
+  pago: { metodo: 'efectivo', estado: 'pendiente' },
+};
+const pedido = {
+  ...resumen, subtotal: '17.50', costo_entrega: '0.00', observaciones: null,
+  usuario: { ...resumen.usuario, telefono: '0990000000' },
+  detalles: [{ id_producto: '2', nombre: 'Producto ficticio', cantidad: 1, precio_unitario: '17.50', subtotal: '17.50' }],
+  pago: { ...resumen.pago, monto: '17.50' }, historial: [],
+};
+const json = (datos: object, estado = 200) => new Response(JSON.stringify(datos), { status: estado });
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('PanelComponent + AdminOrdersComponent: 401 con dobles HTTP', () => {
+  it.each(['E6', 'E7', 'E8'] as const)('descarta sesión en el padre y oculta pedidos ante 401 de %s', async (etapa) => {
+    const rutas = { E6: '/api/admin/pedidos?', E7: '/api/admin/pedidos/12', E8: '/api/admin/pedidos/12/confirmacion' };
+    const solicitar = vi.fn(async (url: string) => {
+      if (url === '/api/admin/sesion') return json({ token: TOKEN_FICTICIO });
+      if (url === '/api/admin/catalogo') return json({ categorias: [], productos: [] });
+      if (url.startsWith('/api/admin/pedidos')) {
+        if ((etapa === 'E6' && url.startsWith(rutas.E6)) || url === rutas[etapa]) {
+          return json({ error: 'sesion_no_valida' }, 401);
+        }
+        if (url === rutas.E7) return json({ pedido });
+        return json({ datos: [resumen], paginacion: { pagina: 1, limite: 20, total: 1 } });
+      }
+      throw new Error('Ruta inesperada en el doble HTTP.');
+    });
+    vi.stubGlobal('fetch', solicitar);
+
+    const fixture = TestBed.createComponent(PanelComponent);
+    fixture.componentInstance.intro.set(false);
+    fixture.detectChanges();
+    const formulario: HTMLFormElement = fixture.nativeElement.querySelector('.formulario-acceso form');
+    (formulario.elements.namedItem('correo') as HTMLInputElement).value = 'admin-ficticio@example.invalid';
+    (formulario.elements.namedItem('contrasena') as HTMLInputElement).value = 'clave-ficticia';
+    formulario.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.componentInstance.autenticado()).toBe(true);
+    });
+    expect(fixture.componentInstance.credencialPedidos()).toBe(TOKEN_FICTICIO);
+
+    fixture.componentInstance.ir('pedidos');
+    fixture.detectChanges();
+    if (etapa !== 'E6') {
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.pedidos tbody button')).not.toBeNull();
+      });
+      (fixture.nativeElement.querySelector('.pedidos tbody button') as HTMLButtonElement).click();
+      if (etapa === 'E8') {
+        await vi.waitFor(() => {
+          fixture.detectChanges();
+          expect(fixture.nativeElement.textContent).toContain('0990000000');
+        });
+        const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('app-admin-orders dialog');
+        dialogo.showModal = vi.fn();
+        dialogo.close = vi.fn();
+        (fixture.nativeElement.querySelector('.pedidos .boton.confirmar') as HTMLButtonElement).click();
+        (dialogo.querySelector('.boton.confirmar') as HTMLButtonElement).click();
+      }
+    }
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.componentInstance.autenticado()).toBe(false);
+      expect(fixture.componentInstance.credencialPedidos()).toBe('');
+      expect(fixture.nativeElement.querySelector('main.acceso')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('app-admin-orders')).toBeNull();
+    });
+    expect(solicitar.mock.calls.some(([ruta]) => ruta.startsWith(rutas[etapa]))).toBe(true);
+    expect(fixture.componentInstance.error()).toContain('Inicie sesión nuevamente');
+    expect(fixture.nativeElement.textContent).not.toContain('PED-FICTICIO');
+    expect(fixture.nativeElement.textContent).not.toContain('Persona ficticia');
+    expect(fixture.nativeElement.textContent).not.toContain('0990000000');
+  });
+});

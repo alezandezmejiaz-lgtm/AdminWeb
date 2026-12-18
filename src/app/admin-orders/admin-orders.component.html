@@ -1,0 +1,96 @@
+<section class="pedidos" aria-labelledby="titulo-pedidos">
+  <header class="encabezado">
+    <p class="contexto">Administración / Pedidos</p>
+    <h1 #tituloListado id="titulo-pedidos" tabindex="-1">Pedidos</h1>
+    <p>Retiro en el local · consulta y confirmación sujetas a permisos del Backend.</p>
+  </header>
+  @if (error()) { <p class="alerta error" role="alert">{{ error() }}</p> }
+  @if (aviso()) { <p class="alerta exito" role="status">{{ aviso() }}</p> }
+
+  @if (pedido(); as actual) {
+    <button class="enlace" type="button" [disabled]="ocupado()" (click)="volver()">← Volver al listado</button>
+    <div class="detalle-cabecera tarjeta">
+      <div>
+        <p class="contexto">Pedido {{ actual.codigo }}</p>
+        <h2 #tituloDetalle tabindex="-1">Detalle del pedido</h2>
+        <p>{{ actual.modalidad_entrega === 'retiro' ? 'Retiro en el local' : 'Domicilio (fuera de este recorrido)' }} · {{ fechaLocal(actual.fecha_pedido) }}</p>
+      </div>
+      <div class="alineado-derecha">
+        <span class="estado" [class.pendiente]="actual.estado === 'pendiente'" [class.confirmado]="actual.estado === 'confirmado'" [class.cancelado]="actual.estado === 'cancelado'">{{ etiquetas[actual.estado] || actual.estado }}</span>
+        <strong>Total USD {{ actual.total }}</strong>
+      </div>
+    </div>
+    <div class="columnas">
+      <section class="tarjeta" aria-label="Cliente y productos">
+        <h3>Cliente y compra</h3>
+        <dl class="datos">
+          <div><dt>Cliente</dt><dd>{{ actual.usuario?.nombre_completo || 'No disponible en la respuesta autorizada' }}</dd></div>
+          <div><dt>Teléfono</dt><dd>{{ actual.usuario?.telefono || 'No registrado' }}</dd></div>
+          <div><dt>Modalidad</dt><dd>{{ actual.modalidad_entrega === 'retiro' ? 'Retiro en el local' : 'Domicilio (fuera de este recorrido)' }}</dd></div>
+        </dl>
+        <div class="desborde" role="region" aria-label="Productos del pedido" tabindex="0">
+          <table><thead><tr><th scope="col">Producto</th><th scope="col">Cantidad</th><th scope="col">Precio unitario</th><th scope="col">Subtotal</th></tr></thead>
+            <tbody>@for (linea of actual.detalles; track linea.id_producto) {
+              <tr><th scope="row">{{ linea.nombre || 'Producto ' + linea.id_producto }}</th><td>{{ linea.cantidad }}</td><td>USD {{ linea.precio_unitario }}</td><td>USD {{ linea.subtotal }}</td></tr>
+            }</tbody>
+          </table>
+        </div>
+      </section>
+      <section class="tarjeta" aria-label="Pago y confirmación">
+        <h3>Resumen y pago</h3>
+        <dl class="datos">
+          <div><dt>Subtotal</dt><dd>USD {{ actual.subtotal }}</dd></div>
+          <div><dt>Total</dt><dd><strong>USD {{ actual.total }}</strong></dd></div>
+          <div><dt>Pago</dt><dd>{{ actual.pago.metodo === 'efectivo' ? 'Efectivo' : 'Método no habilitado en este recorrido' }} · {{ actual.pago.estado }}</dd></div>
+        </dl>
+        @if (actual.pago.metodo === 'efectivo' && actual.pago.estado === 'pendiente') {
+          <p class="nota">Se cobra en la entrega. Confirmar el pedido no confirma ni cobra el pago.</p>
+        }
+        <p class="nota">Antes de confirmar, el Backend verifica horario, existencias, pago y edad. Solo el Backend descuenta stock una vez.</p>
+        @if (actual.estado === 'pendiente' && actual.modalidad_entrega === 'retiro' && actual.pago.metodo === 'efectivo' && actual.pago.estado === 'pendiente') {
+          <button #origen class="boton confirmar" type="button" [disabled]="ocupado()" (click)="solicitarConfirmacion(dialogo, origen)">Confirmar pedido</button>
+        } @else {
+          <p class="nota" role="status">La confirmación no está disponible para el estado, modalidad o pago actual.</p>
+        }
+        <button class="enlace" type="button" [disabled]="ocupado()" (click)="abrir(actual.id_pedido)">Actualizar detalle</button>
+      </section>
+    </div>
+  } @else if (estadoDetalle() === 'cargando') {
+    <p class="tarjeta" role="status">Cargando detalle autorizado…</p>
+  } @else if (estadoDetalle() === 'error') {
+    <button class="boton" type="button" (click)="volver()">Volver al listado</button>
+  } @else {
+    @if (estadoLista() === 'listo') {
+      <div class="tarjeta filtros">
+        <label for="estado-pedidos">Estado <select id="estado-pedidos" [value]="estado()" (change)="filtrar($event)"><option value="">Todos</option>
+          @for (opcion of opciones; track opcion) {
+            <option [value]="opcion">{{ etiquetas[opcion] }}</option>
+          }
+        </select></label>
+        <form (submit)="buscar($event)">
+          <label for="buscar-pedidos">Número o cliente <input id="buscar-pedidos" name="busqueda" type="search" [value]="busqueda()" maxlength="100" placeholder="Mínimo 3 caracteres" /></label>
+          <button class="boton" type="submit">Buscar</button>
+        </form>
+        <button class="boton secundario" type="button" (click)="cargarLista()">Actualizar</button>
+      </div>
+      @if (pagina(); as resultados) {
+        <div class="tarjeta">
+          <h2>Listado <small>{{ resultados.paginacion.total }} pedidos</small></h2>
+          @if (resultados.datos.length) {
+            <div class="desborde" role="region" aria-label="Listado de pedidos" tabindex="0"><table><thead><tr><th scope="col">Pedido</th><th scope="col">Cliente</th><th scope="col">Fecha</th><th scope="col">Modalidad</th><th scope="col">Estado</th><th scope="col">Pago</th><th scope="col">Total</th><th scope="col">Detalle</th></tr></thead>
+              <tbody>@for (item of resultados.datos; track item.id_pedido) {
+                <tr><th scope="row">{{ item.codigo }}</th><td>{{ item.usuario.nombre_completo || 'No disponible' }}</td><td>{{ fechaLocal(item.fecha_pedido, true) }}</td><td>{{ item.modalidad_entrega === 'retiro' ? 'Retiro' : 'Domicilio' }}</td><td><span class="estado" [class.pendiente]="item.estado === 'pendiente'" [class.confirmado]="item.estado === 'confirmado'" [class.cancelado]="item.estado === 'cancelado'">{{ etiquetas[item.estado] || item.estado }}</span></td><td>{{ item.pago ? (item.pago.metodo === 'efectivo' ? 'Efectivo' : 'Otro método') + ' · ' + item.pago.estado : 'No disponible' }}</td><td>USD {{ item.total }}</td><td><button class="enlace" type="button" (click)="abrir(item.id_pedido)">Ver {{ item.codigo }}</button></td></tr>
+              }</tbody></table></div>
+          } @else { <p role="status">No hay pedidos en esta consulta. Cambie los filtros o actualice.</p> }
+          <nav class="paginacion" aria-label="Páginas de pedidos"><button type="button" [disabled]="numeroPagina() <= 1" (click)="cambiarPagina(numeroPagina() - 1)">Anterior</button><span>Página {{ numeroPagina() }} de {{ ultimaPagina() }}</span><button type="button" [disabled]="numeroPagina() >= ultimaPagina()" (click)="cambiarPagina(numeroPagina() + 1)">Siguiente</button></nav>
+        </div>
+      }
+    } @else if (estadoLista() === 'cargando') { <p class="tarjeta" role="status">Cargando pedidos autorizados…</p>
+    } @else if (estadoLista() === 'error') { <button class="boton" type="button" (click)="cargarLista()">Reintentar consulta</button> }
+  }
+</section>
+<dialog #dialogo aria-labelledby="titulo-confirmar" (close)="devolverFoco()">
+  <h2 id="titulo-confirmar">¿Confirmar este pedido?</h2>
+  <p>El Backend verificará horario, stock, pago y edad. Si autoriza la operación, descontará existencias una sola vez. El efectivo se cobra en la entrega.</p>
+  <div class="acciones"><button class="boton secundario" type="button" (click)="dialogo.close()">Volver sin confirmar</button><button class="boton confirmar" type="button" (click)="confirmar(dialogo)">Sí, solicitar confirmación</button></div>
+</dialog>

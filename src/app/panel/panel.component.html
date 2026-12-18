@@ -61,17 +61,20 @@
         <span>Administración</span>
       </div>
       <nav aria-label="Menú principal">
-        <button type="button" [attr.aria-current]="seccion() === 'catalogo' ? 'page' : null" (click)="ir('catalogo')">
+        <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'catalogo' ? 'page' : null" (click)="ir('catalogo')">
           Catálogo
         </button>
-        <button type="button" [attr.aria-current]="seccion() === 'producto' ? 'page' : null" (click)="ir('producto')">
+        <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'producto' ? 'page' : null" (click)="ir('producto')">
           Nuevo producto
         </button>
-        <button type="button" [attr.aria-current]="seccion() === 'categoria' ? 'page' : null" (click)="ir('categoria')">
+        <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'categoria' ? 'page' : null" (click)="ir('categoria')">
           Nueva categoría
         </button>
+        <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'pedidos' ? 'page' : null" (click)="ir('pedidos')">
+          Pedidos
+        </button>
       </nav>
-      <button type="button" class="salir" [disabled]="ocupado()" (click)="salir()">Cerrar sesión</button>
+      <button type="button" class="salir" [disabled]="ocupado() || pedidoOcupado()" (click)="salir()">Cerrar sesión</button>
     </aside>
 
     <main class="contenido">
@@ -83,6 +86,9 @@
       }
 
       @switch (seccion()) {
+        @case ('pedidos') {
+          <app-admin-orders [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+        }
         @case ('catalogo') {
           <div class="resumen">
             <article class="tarjeta"><span>Productos</span><strong>{{ productos().length }}</strong></article>
