@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, HostListener, computed, signal } from '@angular/core';
 import {
   AdminCatalogComponent,
   AdminCategoryView,
@@ -6,6 +6,7 @@ import {
   AdminStockView,
 } from '../admin-catalog/admin-catalog.component';
 import { AdminOrdersComponent } from '../admin-orders/admin-orders.component';
+import { AdminUsuariosComponent } from '../admin-usuarios/admin-usuarios.component';
 
 interface Categoria {
   id: string;
@@ -64,7 +65,7 @@ class ErrorApi extends Error {
 
 @Component({
   selector: 'app-panel',
-  imports: [AdminCatalogComponent, AdminOrdersComponent],
+  imports: [AdminCatalogComponent, AdminOrdersComponent, AdminUsuariosComponent],
   templateUrl: './panel.component.html',
   styleUrls: ['./panel.component.scss', './acceso.scss'],
 })
@@ -75,7 +76,7 @@ export class PanelComponent {
   readonly intro = signal(typeof window !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   private readonly finIntro = setTimeout(() => this.intro.set(false), 3000);
   readonly autenticado = signal(false);
-  readonly seccion = signal<'catalogo' | 'producto' | 'categoria' | 'pedidos'>('catalogo');
+  readonly seccion = signal<'catalogo' | 'producto' | 'categoria' | 'pedidos' | 'usuarios'>(typeof window !== 'undefined' && window.location.pathname === '/usuarios' ? 'usuarios' : 'catalogo');
   readonly pedidoOcupado = signal(false);
   readonly vistaPrevia = signal('');
   readonly ocupado = signal(false);
@@ -109,12 +110,19 @@ export class PanelComponent {
 
   readonly agotados = computed(() => this.productos().filter((p) => p.stock === 0).length);
 
-  ir(seccion: 'catalogo' | 'producto' | 'categoria' | 'pedidos'): void {
+  ir(seccion: 'catalogo' | 'producto' | 'categoria' | 'pedidos' | 'usuarios'): void {
     if (this.pedidoOcupado()) return;
+    if (typeof window !== 'undefined') window.history.pushState(null, '', seccion === 'usuarios' ? '/usuarios' : '/');
     this.seccion.set(seccion);
     this.vistaPrevia.set('');
     this.error.set('');
     this.aviso.set('');
+  }
+
+  @HostListener('window:popstate')
+  alNavegar(): void {
+    if (this.pedidoOcupado()) return;
+    this.seccion.set(window.location.pathname === '/usuarios' ? 'usuarios' : 'catalogo');
   }
 
   previsualizar(evento: Event): void {
@@ -256,6 +264,11 @@ export class PanelComponent {
   }
 
   sesionPedidosVencida(): void {
+    this.descartarSesion();
+    this.error.set('La sesión terminó. Inicie sesión nuevamente.');
+  }
+
+  sesionUsuariosVencida(): void {
     this.descartarSesion();
     this.error.set('La sesión terminó. Inicie sesión nuevamente.');
   }

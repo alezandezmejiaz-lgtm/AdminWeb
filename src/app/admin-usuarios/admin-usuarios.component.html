@@ -1,0 +1,88 @@
+<section class="usuarios" aria-labelledby="titulo-usuarios">
+  <header class="cabecera">
+    <div><p class="sobretitulo">Administración · Acceso</p><h1 id="titulo-usuarios" tabindex="-1">Usuarios y permisos</h1><p>Las autorizaciones y los cambios se verifican en el servidor.</p></div>
+    <button type="button" class="boton secundario" [disabled]="cargando()" (click)="cargarPermisos()">Permisos del Administrador</button>
+  </header>
+  @if (error()) { <p class="alerta error" role="alert">{{ error() }}</p> }
+  @if (aviso()) { <p class="alerta" role="status">{{ aviso() }}</p> }
+  @if (codigo(); as emitido) {
+    <section class="tarjeta codigo" aria-labelledby="titulo-codigo">
+      <h2 id="titulo-codigo">Código emitido para entregar presencialmente</h2>
+      <p>Se muestra una sola vez en esta pantalla. No se guarda ni puede consultarse de nuevo. Un código nuevo invalida el anterior.</p>
+      <p class="valor-codigo">{{ emitido.valor }}</p>
+      <p>Vigencia: {{ emitido.segundos }} segundos; vence {{ emitido.hasta }}.</p>
+      <button type="button" class="boton" (click)="limpiarCodigo()">He entregado el código · ocultar</button>
+    </section>
+  }
+  @if (cargando()) { <p role="status">Consultando el servicio…</p> }
+  @if (cuenta(); as seleccionada) {
+    <section class="tarjeta" aria-labelledby="titulo-detalle">
+      <button type="button" class="enlace" (click)="volver()">← Volver al listado</button>
+      <h2 #tituloDetalle id="titulo-detalle" tabindex="-1">Cuenta {{ seleccionada.id_usuario }}</h2>
+      <dl class="datos">
+        <div><dt>Rol</dt><dd>{{ seleccionada.rol }}</dd></div><div><dt>Estado</dt><dd>{{ seleccionada.estado }}</dd></div>
+        @if (seleccionada.nombre_completo !== undefined) { <div><dt>Nombre</dt><dd>{{ seleccionada.nombre_completo }}</dd></div> }
+        @if (seleccionada.correo !== undefined) { <div><dt>Correo</dt><dd>{{ seleccionada.correo }}</dd></div> }
+        @if (seleccionada.telefono !== undefined) { <div><dt>Teléfono</dt><dd>{{ seleccionada.telefono || 'No registrado' }}</dd></div> }
+        @if (seleccionada.fecha_nacimiento !== undefined) { <div><dt>Fecha de nacimiento</dt><dd>{{ seleccionada.fecha_nacimiento || 'No registrada' }}</dd></div> }
+      </dl>
+      <div class="acciones">
+        <button type="button" class="boton secundario" [disabled]="ocupado()" (click)="preparar(confirmacion, {tipo: 'rol', rol: seleccionada.rol === 'Administrador' ? 'Usuario' : 'Administrador'})">Cambiar rol</button>
+        @if (seleccionada.estado !== 'bloqueado') {
+          <button type="button" class="boton secundario" [disabled]="ocupado()" (click)="preparar(confirmacion, {tipo: 'estado', estado: seleccionada.estado === 'activo' ? 'inactivo' : 'activo'})">{{ seleccionada.estado === 'activo' ? 'Desactivar' : 'Activar' }} cuenta</button>
+        }
+        @if (seleccionada.rol === 'Usuario' && seleccionada.estado === 'activo') {
+          <button type="button" class="boton secundario" [disabled]="ocupado()" (click)="preparar(confirmacion, {tipo: 'codigo'})">Emitir código de restablecimiento</button>
+          <button type="button" class="boton secundario" [disabled]="ocupado()" (click)="preparar(confirmacion, {tipo: 'edad'})">Verificar edad presencialmente</button>
+        }
+      </div>
+    </section>
+  } @else {
+    <section class="tarjeta" aria-labelledby="titulo-lista">
+      <h2 id="titulo-lista" tabindex="-1">Cuentas</h2>
+      <form class="filtros" (submit)="$event.preventDefault(); filtrar($event)">
+        <label>Rol<select name="rol" [value]="rol()"><option value="">Todos</option><option value="Administrador">Administrador</option><option value="Usuario">Usuario</option></select></label>
+        <label>Estado<select name="estado" [value]="estado()"><option value="">Todos</option><option value="activo">Activo</option><option value="inactivo">Inactivo</option><option value="bloqueado">Bloqueado</option></select></label>
+        <label>Búsqueda por nombre o correo (requiere permiso adicional)<input name="q" type="search" maxlength="100" [value]="q()" /></label>
+        <button type="submit" class="boton" [disabled]="cargando()">Aplicar filtros</button>
+      </form>
+      @if (pagina(); as resultado) {
+        @if (resultado.cuentas.length) {
+          <div class="desborde"><table><caption class="visualmente-oculto">Cuentas según permisos del Administrador</caption><thead><tr><th scope="col">ID</th><th scope="col">Cuenta</th><th scope="col">Rol</th><th scope="col">Estado</th><th scope="col">Acción</th></tr></thead><tbody>
+            @for (fila of resultado.cuentas; track fila.id_usuario) {
+              <tr><td>{{ fila.id_usuario }}</td><td>{{ fila.nombre_completo ?? 'Datos personales restringidos' }}</td><td>{{ fila.rol }}</td><td>{{ fila.estado }}</td><td><button type="button" class="enlace" (click)="abrir(fila.id_usuario)">Ver detalle de cuenta {{ fila.id_usuario }}</button></td></tr>
+            }
+          </tbody></table></div>
+        } @else { <p>No hay cuentas para estos filtros.</p> }
+        <nav class="paginas" aria-label="Paginación de cuentas"><button type="button" class="boton secundario" [disabled]="resultado.pagina <= 1 || cargando()" (click)="cambiarPagina(resultado.pagina - 1)">Anterior</button><span>Página {{ resultado.pagina }} de {{ ultimaPagina() }} · {{ resultado.total }} cuentas</span><button type="button" class="boton secundario" [disabled]="resultado.pagina >= ultimaPagina() || cargando()" (click)="cambiarPagina(resultado.pagina + 1)">Siguiente</button></nav>
+      }
+    </section>
+    <section class="tarjeta" aria-labelledby="titulo-alta">
+      <h2 id="titulo-alta">Nueva cuenta administrativa</h2>
+      <p>La cuenta se crea sin contraseña inicial conocida. El procedimiento para establecerla aún requiere decisión del responsable.</p>
+      <form class="alta" (submit)="crear($event)">
+        <label>Nombre completo<input name="nombre_completo" maxlength="150" required /></label>
+        <label>Correo electrónico<input name="correo" type="email" maxlength="150" required /></label>
+        <label>Teléfono (opcional)<input name="telefono" maxlength="20" /></label>
+        <label>Su contraseña actual<input name="contrasena_actual" type="password" autocomplete="current-password" required /></label>
+        <button type="submit" class="boton" [disabled]="ocupado()">Crear cuenta administrativa</button>
+      </form>
+    </section>
+  }
+  @if (permisosRol(); as permisos) {
+    <section class="tarjeta" aria-labelledby="titulo-permisos"><h2 id="titulo-permisos">Permisos del rol Administrador</h2><p>Retirar un permiso afecta a todos los Administradores. El servidor impide retirar permisos protegidos o reservados. No se admiten altas desde esta interfaz.</p>
+      <ul class="permisos">@for (permiso of permisos; track permiso.codigo) { <li><div><strong>{{ permiso.codigo }}</strong><span>{{ permiso.descripcion }}</span><small>{{ permiso.asignado ? 'Asignado' : 'No asignado' }}</small></div>@if (permiso.asignado) { <button type="button" class="boton secundario" [disabled]="ocupado()" (click)="preparar(confirmacion, {tipo: 'permiso', codigo: permiso.codigo})">Retirar</button> }</li> }</ul>
+    </section>
+  }
+  <dialog #confirmacion aria-labelledby="titulo-confirmacion" (close)="operacion.set(null)">
+    <h2 id="titulo-confirmacion">Confirmar operación administrativa</h2>
+    @if (operacion(); as pendiente) {
+      <p>@switch (pendiente.tipo) { @case ('rol') { Cambiar rol a {{ pendiente.rol }}. } @case ('estado') { Cambiar estado a {{ pendiente.estado }}. } @case ('permiso') { Retirar {{ pendiente.codigo }} a todos los Administradores. } @case ('codigo') { Emitir un código de uso único tras comprobar la identidad presencial. } @case ('edad') { Registrar la verificación presencial de documento y mayoría de edad. } }</p>
+      <form (submit)="confirmar($event, confirmacion)">
+        @if (pendiente.tipo === 'codigo' || pendiente.tipo === 'edad') { <label class="casilla"><input type="checkbox" name="identidad" required />Confirmo que comprobé personalmente la identidad y el documento de la persona.</label> }
+        @if (pendiente.tipo !== 'edad') { <label>Su contraseña actual @if (pendiente.tipo === 'estado' && cuenta()?.rol === 'Usuario') { (opcional para esta cuenta) }<input name="contrasena_actual" type="password" autocomplete="current-password" [required]="pendiente.tipo !== 'estado' || cuenta()?.rol === 'Administrador'" /></label> }
+        <div class="acciones"><button type="button" class="boton secundario" [disabled]="ocupado()" (click)="cerrar(confirmacion)">Cancelar</button><button type="submit" class="boton" [disabled]="ocupado()">Confirmar</button></div>
+      </form>
+    }
+  </dialog>
+</section>

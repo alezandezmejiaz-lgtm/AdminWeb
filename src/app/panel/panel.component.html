@@ -73,6 +73,9 @@
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'pedidos' ? 'page' : null" (click)="ir('pedidos')">
           Pedidos
         </button>
+        <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'usuarios' ? 'page' : null" (click)="ir('usuarios')">
+          Usuarios y permisos
+        </button>
       </nav>
       <button type="button" class="salir" [disabled]="ocupado() || pedidoOcupado()" (click)="salir()">Cerrar sesión</button>
     </aside>
@@ -86,6 +89,9 @@
       }
 
       @switch (seccion()) {
+        @case ('usuarios') {
+          <app-admin-usuarios [token]="credencialPedidos()" (sesionVencida)="sesionUsuariosVencida()" />
+        }
         @case ('pedidos') {
           <app-admin-orders [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
         }
