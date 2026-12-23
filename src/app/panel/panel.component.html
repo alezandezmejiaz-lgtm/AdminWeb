@@ -74,6 +74,9 @@
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'catalogo' ? 'page' : null" (click)="ir('catalogo')">
           Catálogo
         </button>
+        <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'inventario' ? 'page' : null" (click)="ir('inventario')">
+          Inventario
+        </button>
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'producto' ? 'page' : null" (click)="ir('producto')">
           Nuevo producto
         </button>
@@ -99,6 +102,9 @@
       }
 
       @switch (seccion()) {
+        @case ('inventario') {
+          <app-admin-inventario [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+        }
         @case ('usuarios') {
           <app-admin-usuarios [token]="credencialPedidos()" (sesionVencida)="sesionUsuariosVencida()" />
         }

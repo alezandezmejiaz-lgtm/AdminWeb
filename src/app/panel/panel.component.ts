@@ -7,6 +7,7 @@ import {
 } from '../admin-catalog/admin-catalog.component';
 import { AdminOrdersComponent } from '../admin-orders/admin-orders.component';
 import { AdminUsuariosComponent } from '../admin-usuarios/admin-usuarios.component';
+import { AdminInventarioComponent } from '../admin-inventario/admin-inventario.component';
 import { RestablecimientoService, mensajeRestablecimiento } from './restablecimiento.service';
 
 interface Categoria {
@@ -66,7 +67,7 @@ class ErrorApi extends Error {
 
 @Component({
   selector: 'app-panel',
-  imports: [AdminCatalogComponent, AdminOrdersComponent, AdminUsuariosComponent],
+  imports: [AdminCatalogComponent, AdminOrdersComponent, AdminUsuariosComponent, AdminInventarioComponent],
   templateUrl: './panel.component.html',
   styleUrls: ['./panel.component.scss', './acceso.scss'],
 })
@@ -77,7 +78,7 @@ export class PanelComponent {
   readonly intro = signal(typeof window !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   private readonly finIntro = setTimeout(() => this.intro.set(false), 3000);
   readonly autenticado = signal(false);
-  readonly seccion = signal<'catalogo' | 'producto' | 'categoria' | 'pedidos' | 'usuarios'>(typeof window !== 'undefined' && window.location.pathname === '/usuarios' ? 'usuarios' : 'catalogo');
+  readonly seccion = signal<'catalogo' | 'producto' | 'categoria' | 'pedidos' | 'usuarios' | 'inventario'>(typeof window !== 'undefined' && window.location.pathname === '/usuarios' ? 'usuarios' : typeof window !== 'undefined' && window.location.pathname === '/inventario' ? 'inventario' : 'catalogo');
   readonly pedidoOcupado = signal(false);
   readonly vistaPrevia = signal('');
   readonly ocupado = signal(false);
@@ -115,9 +116,9 @@ export class PanelComponent {
 
   readonly agotados = computed(() => this.productos().filter((p) => p.stock === 0).length);
 
-  ir(seccion: 'catalogo' | 'producto' | 'categoria' | 'pedidos' | 'usuarios'): void {
+  ir(seccion: 'catalogo' | 'producto' | 'categoria' | 'pedidos' | 'usuarios' | 'inventario'): void {
     if (this.pedidoOcupado()) return;
-    if (typeof window !== 'undefined') window.history.pushState(null, '', seccion === 'usuarios' ? '/usuarios' : '/');
+    if (typeof window !== 'undefined') window.history.pushState(null, '', seccion === 'usuarios' ? '/usuarios' : seccion === 'inventario' ? '/inventario' : '/');
     this.seccion.set(seccion);
     this.vistaPrevia.set('');
     this.error.set('');
@@ -127,7 +128,7 @@ export class PanelComponent {
   @HostListener('window:popstate')
   alNavegar(): void {
     if (this.pedidoOcupado()) return;
-    this.seccion.set(window.location.pathname === '/usuarios' ? 'usuarios' : 'catalogo');
+    this.seccion.set(window.location.pathname === '/usuarios' ? 'usuarios' : window.location.pathname === '/inventario' ? 'inventario' : 'catalogo');
   }
 
   previsualizar(evento: Event): void {

@@ -1,0 +1,93 @@
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AdminInventarioComponent } from './admin-inventario.component';
+
+const existencia = { id_producto: '3', nombre: 'Producto ficticio', stock_actual: 4, stock_minimo: 5, estado: 'bajo_minimo' } as const;
+const listado = { existencias: [existencia], pagina: 1, limite: 20, total: 1 };
+const historial = { id_producto: '3', movimientos: [{ id_movimiento: '5', tipo: 'venta', cantidad_cambio: -1, motivo: null, referencia_tipo: 'pedido', referencia_id: '7', fecha: '2026-12-23T12:00:00Z', id_usuario: null }], pagina: 1, limite: 20, total: 1 };
+const json = (datos: object, status = 200) => new Response(JSON.stringify(datos), { status });
+afterEach(() => vi.unstubAllGlobals());
+
+describe('AdminInventarioComponent', () => {
+  it('muestra estado como texto, filtra, pagina e incluye venta solo en historial de lectura', async () => {
+    const solicitar = vi.fn(async (ruta: string) => json(ruta.includes('/movimientos') ? historial : listado));
+    vi.stubGlobal('fetch', solicitar);
+    const fixture = TestBed.createComponent(AdminInventarioComponent);
+    fixture.componentRef.setInput('token', 'ficticio');
+    fixture.detectChanges();
+    await fixture.componentInstance.cargarLista();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('Bajo mínimo');
+    const form: HTMLFormElement = fixture.nativeElement.querySelector('.filtros');
+    (form.elements.namedItem('estado') as HTMLSelectElement).value = 'bajo_minimo';
+    (form.elements.namedItem('q') as HTMLInputElement).value = 'ficticio';
+    const evento = new Event('submit', { cancelable: true });
+    Object.defineProperty(evento, 'target', { value: form });
+    fixture.componentInstance.filtrar(evento);
+    await fixture.componentInstance.cargarLista();
+    expect(solicitar.mock.calls.at(-1)?.[0]).toContain('estado=bajo_minimo&q=ficticio');
+    fixture.componentInstance.abrir(existencia);
+    await fixture.componentInstance.cargarMovimientos();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('venta');
+    expect(fixture.nativeElement.querySelectorAll('dialog button').length).toBe(0);
+    expect(fixture.nativeElement.textContent).not.toContain('Registrar venta');
+  });
+
+  it('exige confirmación y motivo para ajustes; envía solo delta y motivo y refresca el historial', async () => {
+    const solicitar = vi.fn(async (ruta: string) => json(ruta.endsWith('/ajustes') ? { id_movimiento: '9', id_producto: '3', tipo: 'ajuste', cantidad_cambio: -2, stock_anterior: 4, stock_actual: 2, stock_minimo: 5, estado: 'bajo_minimo', repetida: false } : ruta.includes('movimientos') ? historial : listado));
+    vi.stubGlobal('fetch', solicitar);
+    const fixture = TestBed.createComponent(AdminInventarioComponent);
+    fixture.componentRef.setInput('token', 'ficticio');
+    fixture.detectChanges();
+    await fixture.componentInstance.cargarLista();
+    fixture.componentInstance.abrir(existencia);
+    await fixture.componentInstance.cargarMovimientos();
+    await fixture.whenStable();
+    const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    dialogo.showModal = vi.fn();
+    dialogo.close = vi.fn();
+    fixture.componentInstance.preparar(dialogo, 'ajuste');
+    fixture.detectChanges();
+    expect(dialogo.showModal).toHaveBeenCalledOnce();
+    expect(solicitar.mock.calls.some(([ruta]) => ruta.endsWith('/ajustes'))).toBe(false);
+    const formulario: HTMLFormElement = dialogo.querySelector('form')!;
+    (formulario.elements.namedItem('cambio') as HTMLInputElement).value = '-2';
+    const evento = new Event('submit', { cancelable: true });
+    Object.defineProperty(evento, 'target', { value: formulario });
+    await fixture.componentInstance.confirmar(evento, dialogo);
+    expect(fixture.componentInstance.errorConfirmacion()).toContain('motivo');
+    expect(solicitar.mock.calls.some(([ruta]) => ruta.endsWith('/ajustes'))).toBe(false);
+    (formulario.elements.namedItem('motivo') as HTMLInputElement).value = 'Conteo físico';
+    await fixture.componentInstance.confirmar(evento, dialogo);
+    expect(fixture.componentInstance.producto()?.stock_actual).toBe(2);
+    expect(dialogo.close).toHaveBeenCalledOnce();
+    const [, opciones] = solicitar.mock.calls.find(([ruta]) => ruta.endsWith('/ajustes')) as unknown as [string, RequestInit];
+    expect(JSON.parse(opciones.body as string)).toEqual({ cambio: -2, motivo: 'Conteo físico' });
+    expect(fixture.componentInstance.aviso()).toContain('Movimiento registrado');
+  });
+
+  it('403 oculta información anterior; 401 solicita fin de sesión; 503 no confirma cambio', async () => {
+    let estado = 200;
+    const solicitar = vi.fn(async () => json(estado === 200 ? listado : { error: estado === 401 ? 'sesion_no_valida' : estado === 403 ? 'sin_permiso' : 'no_disponible' }, estado));
+    vi.stubGlobal('fetch', solicitar);
+    const fixture = TestBed.createComponent(AdminInventarioComponent);
+    fixture.componentRef.setInput('token', 'ficticio');
+    fixture.detectChanges();
+    await fixture.componentInstance.cargarLista();
+    fixture.componentInstance.abrir(existencia);
+    estado = 403;
+    await fixture.componentInstance.cargarLista();
+    expect(fixture.componentInstance.pagina()).toBeNull();
+    expect(fixture.componentInstance.producto()).toBeNull();
+    expect(fixture.componentInstance.error()).toContain('permiso');
+    estado = 503;
+    await fixture.componentInstance.cargarLista();
+    expect(fixture.componentInstance.error()).toContain('historial');
+    const vencida = vi.fn();
+    fixture.componentInstance.sesionVencida.subscribe(vencida);
+    estado = 401;
+    await fixture.componentInstance.cargarLista();
+    expect(vencida).toHaveBeenCalledOnce();
+  });
+});

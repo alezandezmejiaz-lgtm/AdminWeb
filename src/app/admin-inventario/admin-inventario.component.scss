@@ -1,0 +1,25 @@
+:host { display: block; }
+.inventario { display: grid; gap: 1rem; color: var(--texto); }
+header h1 { margin: 0; font-size: 1.7rem; }
+.sobretitulo { margin: 0 0 .3rem; color: var(--primario); font-size: .8rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+header p:last-child, .ayuda { color: var(--texto-secundario); }
+h2, h3 { margin: 0 0 1rem; } h2 { font-size: 1.25rem; } h3 { font-size: 1.05rem; }
+.tarjeta { padding: 1.25rem; border: 1px solid var(--borde); border-radius: 12px; background: #fff; }
+.filtros { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(180px, 2fr) auto; align-items: end; gap: 1rem; }
+label { display: grid; gap: .35rem; font-weight: 600; }
+input, select { min-height: 44px; width: 100%; padding: .55rem; border: 1px solid #8794a6; border-radius: 8px; background: #fff; color: var(--texto); font: inherit; }
+.boton { min-height: 44px; padding: .6rem 1rem; border: 1px solid var(--primario); border-radius: 8px; background: var(--primario); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.boton.secundario { background: #fff; color: var(--primario); }
+.enlace { min-height: 44px; padding: .5rem; border: 0; background: transparent; color: var(--primario); font: inherit; text-decoration: underline; text-align: left; cursor: pointer; }
+:is(input, select, button):focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+.desborde { overflow-x: auto; } table { width: 100%; border-collapse: collapse; text-align: left; } th, td { padding: .75rem; border-bottom: 1px solid var(--borde); } td small { color: var(--texto-secundario); }
+.estado { display: inline-block; padding: .25rem .5rem; border-radius: 4px; color: #1b5e20; background: #e8f5e9; font-weight: 600; white-space: nowrap; }
+.estado.agotado { color: #a62222; background: #fdebec; } .estado.bajo { color: #873b00; background: #fff0dc; }
+.paginas, .acciones, .cabecera-historial { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1rem; }
+.cabecera-historial { justify-content: space-between; margin-top: 2rem; } .cabecera-historial h3 { margin: 0; }
+.mensaje { padding: .75rem 1rem; border-left: 4px solid #2e7d32; background: #e8f5e9; } .mensaje.error { border-color: #c62828; background: #fdebec; }
+dialog { width: min(540px, calc(100% - 2rem)); padding: 1.5rem; border: 1px solid var(--borde); border-radius: 12px; color: var(--texto); }
+dialog::backdrop { background: #15263899; } dialog form { display: grid; gap: .75rem; } dialog .ayuda { margin: 0; }
+.visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 720px) { .filtros { grid-template-columns: 1fr; } }

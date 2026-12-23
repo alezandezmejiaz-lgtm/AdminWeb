@@ -1,0 +1,66 @@
+<section class="inventario" aria-labelledby="titulo-inventario">
+  <header><p class="sobretitulo">Administración · Existencias</p><h1 id="titulo-inventario">Inventario</h1><p>Las cantidades y estados definitivos provienen del servidor.</p></header>
+  @if (error()) { <p class="mensaje error" role="alert">{{ error() }}</p> }
+  @if (aviso()) { <p class="mensaje" role="status">{{ aviso() }}</p> }
+  <section class="tarjeta" aria-labelledby="titulo-listado">
+    <h2 #tituloListado id="titulo-listado" tabindex="-1">Existencias</h2>
+    <form class="filtros" (submit)="filtrar($event)">
+      <label>Estado<select name="estado" [value]="estado()"><option value="">Todos</option><option value="agotado">Agotado</option><option value="bajo_minimo">Bajo mínimo</option><option value="disponible">Disponible</option></select></label>
+      <label>Buscar producto<input name="q" type="search" maxlength="100" [value]="q()" /></label>
+      <button type="submit" class="boton" [disabled]="cargando() || ocupado()">Aplicar filtros</button>
+    </form>
+    @if (cargando()) { <p role="status">Consultando existencias…</p> }
+    @if (pagina(); as resultado) {
+      @if (resultado.existencias.length) {
+        <div class="desborde"><table><caption class="visualmente-oculto">Existencias actuales de productos</caption><thead><tr><th scope="col">Producto</th><th scope="col">Actual</th><th scope="col">Mínimo</th><th scope="col">Estado</th><th scope="col">Historial y acciones</th></tr></thead><tbody>
+          @for (fila of resultado.existencias; track fila.id_producto) {
+            <tr><td>{{ fila.nombre }} <small>· {{ fila.id_producto }}</small></td><td>{{ fila.stock_actual }}</td><td>{{ fila.stock_minimo }}</td><td><span class="estado" [class.agotado]="fila.estado === 'agotado'" [class.bajo]="fila.estado === 'bajo_minimo'">{{ etiquetas[fila.estado] }}</span></td><td><button type="button" class="enlace" [disabled]="ocupado()" (click)="abrir(fila)">Ver movimientos de {{ fila.nombre }}</button></td></tr>
+          }
+        </tbody></table></div>
+      } @else { <p>No hay productos para estos filtros.</p> }
+      <nav class="paginas" aria-label="Paginación de inventario"><button type="button" class="boton secundario" [disabled]="resultado.pagina <= 1 || cargando() || ocupado()" (click)="cambiarPagina(resultado.pagina - 1)">Anterior</button><span>Página {{ resultado.pagina }} de {{ ultimaPagina() }} · {{ resultado.total }} productos</span><button type="button" class="boton secundario" [disabled]="resultado.pagina >= ultimaPagina() || cargando() || ocupado()" (click)="cambiarPagina(resultado.pagina + 1)">Siguiente</button></nav>
+    }
+  </section>
+  @if (producto(); as seleccionado) {
+    <section class="tarjeta" aria-labelledby="titulo-detalle">
+      <button type="button" class="enlace" [disabled]="ocupado()" (click)="volver()">← Volver al listado</button>
+      <h2 #tituloDetalle id="titulo-detalle" tabindex="-1">{{ seleccionado.nombre }}</h2>
+      <p>Existencias: <strong>{{ seleccionado.stock_actual }}</strong> · Mínimo: <strong>{{ seleccionado.stock_minimo }}</strong> · Estado: <strong>{{ etiquetas[seleccionado.estado] }}</strong></p>
+      <div class="acciones">
+        <button type="button" class="boton secundario" [disabled]="ocupado()" (click)="preparar(confirmacion, 'entrada')">Registrar entrada</button>
+        <button type="button" class="boton secundario" [disabled]="ocupado()" (click)="preparar(confirmacion, 'salida')">Registrar salida</button>
+        <button type="button" class="boton secundario" [disabled]="ocupado()" (click)="preparar(confirmacion, 'ajuste')">Registrar ajuste</button>
+        <button type="button" class="boton secundario" [disabled]="ocupado()" (click)="preparar(confirmacion, 'minimo')">Definir mínimo</button>
+      </div>
+      <div class="cabecera-historial"><h3>Historial de movimientos</h3><button type="button" class="boton secundario" [disabled]="cargandoHistorial() || ocupado()" (click)="cargarMovimientos()">Actualizar historial</button></div>
+      @if (cargandoHistorial()) { <p role="status">Consultando movimientos…</p> }
+      @if (historial(); as movimientos) {
+        @if (movimientos.movimientos.length) {
+          <div class="desborde"><table><caption class="visualmente-oculto">Historial de {{ seleccionado.nombre }}</caption><thead><tr><th scope="col">Fecha</th><th scope="col">Tipo</th><th scope="col">Cambio</th><th scope="col">Motivo</th><th scope="col">Referencia</th></tr></thead><tbody>
+            @for (movimiento of movimientos.movimientos; track movimiento.id_movimiento) {
+              <tr><td>{{ fechaLocal(movimiento.fecha) }}</td><td>{{ movimiento.tipo }}</td><td>{{ movimiento.cantidad_cambio }}</td><td>{{ movimiento.motivo || 'Sin motivo' }}</td><td>{{ movimiento.referencia_tipo ? movimiento.referencia_tipo + ' ' + (movimiento.referencia_id ?? '') : 'Sin referencia' }}</td></tr>
+            }
+          </tbody></table></div>
+        } @else { <p>No hay movimientos registrados para este producto.</p> }
+        <nav class="paginas" aria-label="Paginación de movimientos"><button type="button" class="boton secundario" [disabled]="movimientos.pagina <= 1 || cargandoHistorial() || ocupado()" (click)="cambiarPaginaHistorial(movimientos.pagina - 1)">Anterior</button><span>Página {{ movimientos.pagina }} de {{ ultimaPaginaHistorial() }} · {{ movimientos.total }} movimientos</span><button type="button" class="boton secundario" [disabled]="movimientos.pagina >= ultimaPaginaHistorial() || cargandoHistorial() || ocupado()" (click)="cambiarPaginaHistorial(movimientos.pagina + 1)">Siguiente</button></nav>
+      }
+    </section>
+  }
+  <dialog #confirmacion aria-labelledby="titulo-confirmacion" (close)="operacion.set(null)">
+    <h2 id="titulo-confirmacion">Confirmar cambio de inventario</h2>
+    @if (operacion(); as pendiente) {
+      <p>Producto: {{ producto()?.nombre }}. @switch (pendiente) { @case ('entrada') {Registrar entrada.} @case ('salida') {Registrar salida.} @case ('ajuste') {Registrar ajuste con signo: positivo suma, negativo resta.} @case ('minimo') {Definir el nivel mínimo.} }</p>
+      <p>El servidor comprueba existencias, permisos y reglas definitivas. Si hay un fallo de conexión, consulte el historial antes de volver a intentar.</p>
+      @if (errorConfirmacion()) { <p class="mensaje error" role="alert">{{ errorConfirmacion() }}</p> }
+      <form (submit)="confirmar($event, confirmacion)">
+        @switch (pendiente) {
+          @case ('ajuste') { <label>Cambio de existencias (-1.000.000 a 1.000.000, excepto 0)<input name="cambio" type="number" min="-1000000" max="1000000" step="1" required /></label> }
+          @case ('minimo') { <label>Nuevo mínimo (0 a 1.000.000)<input name="stock_minimo" type="number" min="0" max="1000000" step="1" required /></label> }
+          @default { <label>Cantidad (1 a 1.000.000)<input name="cantidad" type="number" min="1" max="1000000" step="1" required /></label> }
+        }
+        @if (pendiente !== 'minimo') { <label>Motivo @if (pendiente !== 'ajuste') {(opcional)}<input name="motivo" maxlength="255" [required]="pendiente === 'ajuste'" /></label><p class="ayuda">No incluya datos personales en el motivo.</p> }
+        <div class="acciones"><button type="button" class="boton secundario" [disabled]="ocupado()" (click)="cerrar(confirmacion)">Cancelar</button><button type="submit" class="boton" [disabled]="ocupado()">{{ ocupado() ? 'Registrando…' : 'Confirmar' }}</button></div>
+      </form>
+    }
+  </dialog>
+</section>

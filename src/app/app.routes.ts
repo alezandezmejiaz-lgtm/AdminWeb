@@ -4,5 +4,6 @@ import { PanelComponent } from './panel/panel.component';
 export const routes: Routes = [
   { path: '', component: PanelComponent },
   { path: 'usuarios', component: PanelComponent },
+  { path: 'inventario', component: PanelComponent },
   { path: '**', redirectTo: '' },
 ];
