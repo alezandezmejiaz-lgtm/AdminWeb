@@ -12,11 +12,11 @@ const ESTADOS: Record<EstadoPedido, string> = {
 export function mensajePedidos(error: unknown): string {
   if (!(error instanceof ErrorPedidosApi)) return 'No se pudo conectar o verificar la respuesta. Actualice el pedido antes de volver a intentar.';
   const mensajes: Record<string, string> = {
-    entrada_invalida: 'Solicitud inválida. Revise la búsqueda o actualice la página.',
+    entrada_invalida: 'Solicitud inválida. Revise la búsqueda o el motivo y actualice la página.',
     no_encontrado: 'Pedido no encontrado. Vuelva al listado y actualícelo.',
     sin_permiso: 'Su cuenta no tiene permiso para esta operación. Solicite acceso al responsable; no se muestran datos del pedido.',
     sesion_no_valida: 'La sesión terminó. Inicie sesión nuevamente.',
-    transicion_no_permitida: 'El estado actual no permite confirmar. Actualice el detalle del pedido.',
+    transicion_no_permitida: 'El estado actual no permite confirmar ni cancelar. Actualice el detalle del pedido.',
     estado_cambiado: 'Otro administrador cambió el estado. Actualice el pedido antes de decidir.',
     stock_insuficiente: 'No hay existencias suficientes. Revise inventario y actualice el pedido; no se descontó stock.',
     producto_no_disponible: 'Hay productos no disponibles. Revise catálogo e inventario antes de confirmar.',
@@ -26,6 +26,7 @@ export function mensajePedidos(error: unknown): string {
     horario_no_configurado: 'No existe un horario válido. Solicite configurar el negocio antes de confirmar.',
     conflicto_concurrencia: 'Hubo un conflicto entre operaciones. Actualice el pedido antes de volver a intentar.',
     demasiados_intentos: 'Demasiadas solicitudes. Espere y vuelva a intentar.',
+    demasiadas_solicitudes: 'Demasiadas solicitudes. Espere y vuelva a intentar.',
     no_disponible: 'Servicio no disponible. Actualice el pedido cuando se restablezca antes de volver a intentar.',
     respuesta_invalida: 'La respuesta del servicio no se pudo verificar. Actualice el pedido; no se confirma ningún resultado.',
   };
@@ -56,6 +57,8 @@ export class AdminOrdersComponent implements OnInit {
   readonly numeroPagina = signal(1);
   readonly error = signal('');
   readonly aviso = signal('');
+  readonly devolucionPendiente = signal(false);
+  readonly errorCancelacion = signal('');
   readonly ocupado = signal(false);
   readonly ultimaPagina = computed(() => Math.max(1, Math.ceil((this.pagina()?.paginacion.total ?? 0) / (this.pagina()?.paginacion.limite || 20))));
   readonly etiquetas = ESTADOS;
@@ -74,12 +77,14 @@ export class AdminOrdersComponent implements OnInit {
 
   private fallo(error: unknown): void {
     if (error instanceof ErrorPedidosApi && (error.estado === 401 || error.codigo === 'sesion_no_valida')) {
+      this.devolucionPendiente.set(false);
       this.pagina.set(null);
       this.pedido.set(null);
       this.sesionVencida.emit();
       return;
     }
     if (error instanceof ErrorPedidosApi && error.estado === 403) {
+      this.devolucionPendiente.set(false);
       this.pagina.set(null);
       this.pedido.set(null);
       this.estadoLista.set('sin_permiso');
@@ -88,7 +93,7 @@ export class AdminOrdersComponent implements OnInit {
     this.error.set(mensajePedidos(error));
   }
 
-  async cargarLista(): Promise<void> {
+  async cargarLista(conservarAviso = false): Promise<void> {
     const n = ++this.secuencia;
     this.pagina.set(null);
     this.pedido.set(null);
@@ -96,7 +101,10 @@ export class AdminOrdersComponent implements OnInit {
     this.estadoDetalle.set('listo');
     this.estadoLista.set('cargando');
     this.error.set('');
-    this.aviso.set('');
+    if (!conservarAviso) {
+      this.aviso.set('');
+      this.devolucionPendiente.set(false);
+    }
     try {
       const resultado = await this.servicio.listar({
         ...(this.estado() ? { estado: this.estado() as EstadoPedido } : {}),
@@ -146,6 +154,7 @@ export class AdminOrdersComponent implements OnInit {
     this.estadoDetalle.set('cargando');
     this.error.set('');
     this.aviso.set('');
+    this.devolucionPendiente.set(false);
     try {
       const pedido = await this.servicio.detalle(id);
       if (n !== this.secuencia) return;
@@ -175,6 +184,45 @@ export class AdminOrdersComponent implements OnInit {
   }
   private botonOrigen: HTMLButtonElement | null = null;
   devolverFoco(): void { if (this.botonOrigen?.isConnected) this.botonOrigen.focus(); }
+
+  solicitarCancelacion(dialogo: HTMLDialogElement, origen: HTMLButtonElement): void {
+    const p = this.pedido();
+    if (this.ocupado() || !p || !['pendiente', 'confirmado', 'en_preparacion', 'preparado'].includes(p.estado)) return;
+    this.botonOrigen = origen;
+    this.errorCancelacion.set('');
+    dialogo.showModal();
+  }
+
+  async cancelar(evento: Event, dialogo: HTMLDialogElement): Promise<void> {
+    evento.preventDefault();
+    const p = this.pedido();
+    if (!p || this.ocupado() || !['pendiente', 'confirmado', 'en_preparacion', 'preparado'].includes(p.estado)) return;
+    const formulario = evento.target as HTMLFormElement;
+    const motivo = String(new FormData(formulario).get('motivo') ?? '').trim();
+    if (!motivo || Array.from(motivo).length > 255 || /[\u0000-\u001f\u007f]/u.test(motivo)) {
+      this.errorCancelacion.set('Indique un motivo válido de 1 a 255 caracteres antes de confirmar.');
+      return;
+    }
+    formulario.reset();
+    dialogo.close();
+    this.ocupado.set(true);
+    this.confirmando.emit(true);
+    this.error.set('');
+    this.aviso.set('');
+    this.devolucionPendiente.set(false);
+    try {
+      const resultado = await this.servicio.cancelar(p.id_pedido, motivo);
+      this.aviso.set(resultado.idempotente ? 'El Backend indicó que este pedido ya estaba cancelado. No se repuso el inventario otra vez.' : 'Pedido cancelado por el Backend. Si hubo descuento de stock, el servidor lo restituyó una sola vez.');
+      this.devolucionPendiente.set(resultado.requiere_devolucion_manual);
+      await this.cargarLista(true);
+      if (this.estadoLista() === 'listo') afterNextRender(() => this.tituloListado()?.nativeElement.focus(), { injector: this.injector });
+    } catch (error) {
+      this.fallo(error);
+    } finally {
+      this.ocupado.set(false);
+      this.confirmando.emit(false);
+    }
+  }
 
   async confirmar(dialogo: HTMLDialogElement): Promise<void> {
     const p = this.pedido();

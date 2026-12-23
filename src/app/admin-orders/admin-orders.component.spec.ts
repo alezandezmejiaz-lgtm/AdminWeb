@@ -190,4 +190,90 @@ describe('AdminOrdersComponent (dobles HTTP declarados)', () => {
       ['demasiados_intentos', 'Espere'],
     ]) expect(mensajePedidos(new ErrorPedidosApi(409, codigo))).toContain(accion);
   });
+
+  it('solicita motivo antes de cancelar, refresca el listado y advierte devolución manual aun si ya estaba cancelado', async () => {
+    let resolver!: (respuesta: Response) => void;
+    let estado = 'pendiente';
+    const solicitar = vi.fn((url: string) => {
+      if (url.endsWith('/cancelacion')) return new Promise<Response>(r => { resolver = r; });
+      if (url.endsWith('/12')) return Promise.resolve(json({ pedido: { ...detalle, estado } }));
+      return Promise.resolve(json({ ...listado, datos: [{ ...listado.datos[0], estado }] }));
+    });
+    vi.stubGlobal('fetch', solicitar);
+    const fixture = TestBed.createComponent(AdminOrdersComponent);
+    await preparar(fixture);
+    await abrirDesdeLista(fixture);
+    const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('#titulo-cancelar').closest('dialog');
+    dialogo.showModal = vi.fn();
+    dialogo.close = vi.fn();
+    const origen: HTMLButtonElement = fixture.nativeElement.querySelector('.boton.cancelar');
+    origen.click();
+    expect(dialogo.showModal).toHaveBeenCalledOnce();
+    expect(solicitar.mock.calls.some(([ruta]) => ruta.endsWith('/cancelacion'))).toBe(false);
+    const formulario: HTMLFormElement = dialogo.querySelector('form')!;
+    const evento = new Event('submit', { cancelable: true });
+    Object.defineProperty(evento, 'target', { value: formulario });
+    await fixture.componentInstance.cancelar(evento, dialogo);
+    expect(fixture.componentInstance.errorCancelacion()).toContain('motivo');
+    expect(solicitar.mock.calls.some(([ruta]) => ruta.endsWith('/cancelacion'))).toBe(false);
+    (formulario.elements.namedItem('motivo') as HTMLInputElement).value = 'Motivo ficticio';
+    const operacion = fixture.componentInstance.cancelar(evento, dialogo);
+    expect(fixture.componentInstance.pedido()?.estado).toBe('pendiente');
+    estado = 'cancelado';
+    resolver(json({ pedido: { id_pedido: '12', codigo: 'PED-FICTICIO', estado: 'cancelado', modalidad_entrega: 'retiro', subtotal: '17.50', costo_entrega: '0.00', total: '17.50', observaciones: null, fecha_pedido: detalle.fecha_pedido, pago: { metodo: 'banca_movil', estado: 'confirmado', monto: '17.50' } }, idempotente: true, requiere_devolucion_manual: true }));
+    await operacion;
+    await fixture.whenStable();
+    expect(fixture.componentInstance.pedido()).toBeNull();
+    expect(fixture.componentInstance.pagina()?.datos[0].estado).toBe('cancelado');
+    expect(fixture.nativeElement.textContent).toContain('ya estaba cancelado');
+    expect(fixture.nativeElement.textContent).toContain('devolución debe gestionarla manualmente');
+    expect(fixture.nativeElement.querySelector('section[aria-label="Pago y gestión del pedido"] .boton.cancelar')).toBeNull();
+    const [, opciones] = solicitar.mock.calls.find(([ruta]) => ruta.endsWith('/cancelacion')) as unknown as [string, RequestInit];
+    expect(JSON.parse(opciones.body as string)).toEqual({ motivo: 'Motivo ficticio' });
+  });
+
+  it.each(['pendiente', 'confirmado', 'en_preparacion', 'preparado', 'entregado', 'cancelado'] as const)('ofrece cancelar solo para el estado %s cuando el servidor lo permite', async (estado) => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => json(url.endsWith('/12') ? { pedido: { ...detalle, estado } } : listado)));
+    const fixture = TestBed.createComponent(AdminOrdersComponent);
+    await preparar(fixture);
+    await fixture.componentInstance.abrir('12');
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('section[aria-label="Pago y gestión del pedido"] .boton.cancelar') !== null).toBe(['pendiente', 'confirmado', 'en_preparacion', 'preparado'].includes(estado));
+  });
+
+  it.each([
+    [401, 'sesion_no_valida', 'Inicie sesión nuevamente'],
+    [403, 'sin_permiso', 'Solicite acceso'],
+    [409, 'transicion_no_permitida', 'Actualice el detalle'],
+    [409, 'estado_cambiado', 'Actualice el pedido'],
+    [503, 'conflicto_concurrencia', 'Espere al menos 1 segundos'],
+    [503, 'no_disponible', 'Actualice el pedido'],
+  ] as const)('cancelación %s %s no afirma éxito y respeta la respuesta del servidor', async (estado, codigo, esperado) => {
+    const solicitar = vi.fn(async (url: string) => url.endsWith('/cancelacion') ? json({ error: codigo }, estado, estado === 503 ? { 'Retry-After': '1' } : undefined) : json(url.endsWith('/12') ? { pedido: detalle } : listado));
+    vi.stubGlobal('fetch', solicitar);
+    const fixture = TestBed.createComponent(AdminOrdersComponent);
+    await preparar(fixture);
+    await fixture.componentInstance.abrir('12');
+    await fixture.whenStable();
+    const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('#titulo-cancelar').closest('dialog');
+    dialogo.close = vi.fn();
+    const formulario: HTMLFormElement = dialogo.querySelector('form')!;
+    (formulario.elements.namedItem('motivo') as HTMLInputElement).value = 'Motivo ficticio';
+    const evento = new Event('submit', { cancelable: true });
+    Object.defineProperty(evento, 'target', { value: formulario });
+    const vencida = vi.fn();
+    fixture.componentInstance.sesionVencida.subscribe(vencida);
+    await fixture.componentInstance.cancelar(evento, dialogo);
+    await fixture.whenStable();
+    if (estado === 401) {
+      expect(vencida).toHaveBeenCalledOnce();
+      expect(fixture.componentInstance.pedido()).toBeNull();
+    } else {
+      expect(fixture.nativeElement.querySelector('.alerta.error')?.textContent).toContain(esperado);
+      if (estado === 403) expect(fixture.componentInstance.pedido()).toBeNull();
+      if (estado === 409 || estado === 503) expect(fixture.componentInstance.pedido()?.estado).toBe('pendiente');
+    }
+    expect(fixture.componentInstance.aviso()).toBe('');
+    expect(fixture.componentInstance.devolucionPendiente()).toBe(false);
+  });
 });

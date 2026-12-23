@@ -6,6 +6,7 @@
   </header>
   @if (error()) { <p class="alerta error" role="alert">{{ error() }}</p> }
   @if (aviso()) { <p class="alerta exito" role="status">{{ aviso() }}</p> }
+  @if (devolucionPendiente()) { <p class="alerta advertencia" role="alert">Pago confirmado: la devolución debe gestionarla manualmente el Administrador. El sistema no devuelve dinero automáticamente.</p> }
 
   @if (pedido(); as actual) {
     <button class="enlace" type="button" [disabled]="ocupado()" (click)="volver()">← Volver al listado</button>
@@ -13,7 +14,7 @@
       <div>
         <p class="contexto">Pedido {{ actual.codigo }}</p>
         <h2 #tituloDetalle tabindex="-1">Detalle del pedido</h2>
-        <p>{{ actual.modalidad_entrega === 'retiro' ? 'Retiro en el local' : 'Domicilio (fuera de este recorrido)' }} · {{ fechaLocal(actual.fecha_pedido) }}</p>
+        <p>{{ actual.modalidad_entrega === 'retiro' ? 'Retiro en el local' : 'Domicilio' }} · {{ fechaLocal(actual.fecha_pedido) }}</p>
       </div>
       <div class="alineado-derecha">
         <span class="estado" [class.pendiente]="actual.estado === 'pendiente'" [class.confirmado]="actual.estado === 'confirmado'" [class.cancelado]="actual.estado === 'cancelado'">{{ etiquetas[actual.estado] || actual.estado }}</span>
@@ -26,7 +27,7 @@
         <dl class="datos">
           <div><dt>Cliente</dt><dd>{{ actual.usuario?.nombre_completo || 'No disponible en la respuesta autorizada' }}</dd></div>
           <div><dt>Teléfono</dt><dd>{{ actual.usuario?.telefono || 'No registrado' }}</dd></div>
-          <div><dt>Modalidad</dt><dd>{{ actual.modalidad_entrega === 'retiro' ? 'Retiro en el local' : 'Domicilio (fuera de este recorrido)' }}</dd></div>
+           <div><dt>Modalidad</dt><dd>{{ actual.modalidad_entrega === 'retiro' ? 'Retiro en el local' : 'Domicilio' }}</dd></div>
         </dl>
         <div class="desborde" role="region" aria-label="Productos del pedido" tabindex="0">
           <table><thead><tr><th scope="col">Producto</th><th scope="col">Cantidad</th><th scope="col">Precio unitario</th><th scope="col">Subtotal</th></tr></thead>
@@ -36,12 +37,12 @@
           </table>
         </div>
       </section>
-      <section class="tarjeta" aria-label="Pago y confirmación">
+      <section class="tarjeta" aria-label="Pago y gestión del pedido">
         <h3>Resumen y pago</h3>
         <dl class="datos">
           <div><dt>Subtotal</dt><dd>USD {{ actual.subtotal }}</dd></div>
           <div><dt>Total</dt><dd><strong>USD {{ actual.total }}</strong></dd></div>
-          <div><dt>Pago</dt><dd>{{ actual.pago.metodo === 'efectivo' ? 'Efectivo' : 'Método no habilitado en este recorrido' }} · {{ actual.pago.estado }}</dd></div>
+           <div><dt>Pago</dt><dd>{{ actual.pago.metodo === 'efectivo' ? 'Efectivo' : 'Banca móvil' }} · {{ actual.pago.estado }}</dd></div>
         </dl>
         @if (actual.pago.metodo === 'efectivo' && actual.pago.estado === 'pendiente') {
           <p class="nota">Se cobra en la entrega. Confirmar el pedido no confirma ni cobra el pago.</p>
@@ -51,6 +52,9 @@
           <button #origen class="boton confirmar" type="button" [disabled]="ocupado()" (click)="solicitarConfirmacion(dialogo, origen)">Confirmar pedido</button>
         } @else {
           <p class="nota" role="status">La confirmación no está disponible para el estado, modalidad o pago actual.</p>
+        }
+        @if (actual.estado === 'pendiente' || actual.estado === 'confirmado' || actual.estado === 'en_preparacion' || actual.estado === 'preparado') {
+          <button #origenCancelacion class="boton cancelar" type="button" [disabled]="ocupado()" (click)="solicitarCancelacion(dialogoCancelar, origenCancelacion)">Cancelar pedido</button>
         }
         <button class="enlace" type="button" [disabled]="ocupado()" (click)="abrir(actual.id_pedido)">Actualizar detalle</button>
       </section>
@@ -93,4 +97,13 @@
   <h2 id="titulo-confirmar">¿Confirmar este pedido?</h2>
   <p>El Backend verificará horario, stock, pago y edad. Si autoriza la operación, descontará existencias una sola vez. El efectivo se cobra en la entrega.</p>
   <div class="acciones"><button class="boton secundario" type="button" (click)="dialogo.close()">Volver sin confirmar</button><button class="boton confirmar" type="button" (click)="confirmar(dialogo)">Sí, solicitar confirmación</button></div>
+</dialog>
+<dialog #dialogoCancelar aria-labelledby="titulo-cancelar" (close)="devolverFoco()">
+  <h2 id="titulo-cancelar">¿Cancelar este pedido?</h2>
+  <p>Si el pedido ya descontó existencias, el Backend las restituirá una sola vez. Si el pago está confirmado, la devolución requiere gestión manual del Administrador.</p>
+  @if (errorCancelacion()) { <p class="alerta error" role="alert">{{ errorCancelacion() }}</p> }
+  <form (submit)="cancelar($event, dialogoCancelar)">
+    <label for="motivo-cancelacion">Motivo de la cancelación <input id="motivo-cancelacion" name="motivo" maxlength="255" required /></label>
+    <div class="acciones"><button class="boton secundario" type="button" (click)="dialogoCancelar.close()">Volver sin cancelar</button><button class="boton cancelar" type="submit" [disabled]="ocupado()">Sí, solicitar cancelación</button></div>
+  </form>
 </dialog>

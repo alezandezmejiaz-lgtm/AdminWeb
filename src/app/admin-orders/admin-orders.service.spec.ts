@@ -35,4 +35,27 @@ describe('AdminOrdersService (dobles HTTP declarados)', () => {
     const conflicto = new AdminOrdersService(() => 'ficticio', vi.fn(async () => new Response(JSON.stringify({ error: 'conflicto_concurrencia' }), { status: 503, headers: { 'Retry-After': '4' } })) as typeof fetch);
     await expect(conflicto.confirmar('12')).rejects.toEqual(new ErrorPedidosApi(503, 'conflicto_concurrencia', 4));
   });
+
+  it('envía cancelación con motivo cerrado y JWT solo en cabecera; conserva devolución manual e idempotencia', async () => {
+    const pedir = vi.fn(async () => new Response(JSON.stringify({ pedido: { id_pedido: '12', codigo: 'PED-FICTICIO', estado: 'cancelado', modalidad_entrega: 'domicilio', subtotal: '10.00', costo_entrega: '0.00', total: '10.00', observaciones: null, fecha_pedido: '2026-12-17T15:00:00.000Z', pago: { metodo: 'banca_movil', estado: 'confirmado', monto: '10.00' } }, idempotente: true, requiere_devolucion_manual: true }), { status: 200 }));
+    const servicio = new AdminOrdersService(() => 'token-ficticio', pedir as typeof fetch);
+    const resultado = await servicio.cancelar('12', 'Motivo ficticio');
+    expect(resultado).toMatchObject({ idempotente: true, requiere_devolucion_manual: true, pedido: { estado: 'cancelado' } });
+    const [ruta, opciones] = pedir.mock.calls[0] as unknown as [string, RequestInit];
+    expect(ruta).toBe('/api/admin/pedidos/12/cancelacion');
+    expect(opciones.method).toBe('POST');
+    expect(opciones.headers).toMatchObject({ Authorization: 'Bearer token-ficticio', 'Cache-Control': 'no-store', 'Content-Type': 'application/json' });
+    expect(opciones.cache).toBe('no-store');
+    expect(JSON.parse(opciones.body as string)).toEqual({ motivo: 'Motivo ficticio' });
+    expect(ruta).not.toContain('token-ficticio');
+  });
+
+  it('rechaza falso éxito de cancelación y conserva errores 409/503 con espera sugerida', async () => {
+    const incorrecto = new AdminOrdersService(() => 'ficticio', vi.fn(async () => new Response(JSON.stringify({ pedido: { id_pedido: '12', estado: 'confirmado' }, idempotente: false, requiere_devolucion_manual: false }), { status: 200 })) as typeof fetch);
+    await expect(incorrecto.cancelar('12', 'Motivo ficticio')).rejects.toMatchObject({ codigo: 'respuesta_invalida' });
+    for (const [estado, codigo] of [[409, 'transicion_no_permitida'], [409, 'estado_cambiado'], [503, 'conflicto_concurrencia'], [503, 'no_disponible']] as const) {
+      const servicio = new AdminOrdersService(() => 'ficticio', vi.fn(async () => new Response(JSON.stringify({ error: codigo }), { status: estado, headers: estado === 503 ? { 'Retry-After': '1' } : {} })) as typeof fetch);
+      await expect(servicio.cancelar('12', 'Motivo ficticio')).rejects.toEqual(new ErrorPedidosApi(estado, codigo, estado === 503 ? 1 : null));
+    }
+  });
 });

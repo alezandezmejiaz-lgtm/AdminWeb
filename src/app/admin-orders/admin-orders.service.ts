@@ -46,6 +46,21 @@ export interface PedidoConfirmado {
 
 export interface ResultadoConfirmacion { pedido: PedidoConfirmado; idempotente: boolean }
 
+export interface PedidoCancelado {
+  id_pedido: string;
+  codigo: string;
+  estado: 'cancelado';
+  modalidad_entrega: 'retiro' | 'domicilio';
+  subtotal: string;
+  costo_entrega: string;
+  total: string;
+  observaciones: string | null;
+  fecha_pedido: string;
+  pago: { metodo: 'efectivo' | 'banca_movil'; estado: string; monto: string };
+}
+
+export interface ResultadoCancelacion { pedido: PedidoCancelado; idempotente: boolean; requiere_devolucion_manual: boolean }
+
 export class ErrorPedidosApi extends Error {
   constructor(readonly estado: number, readonly codigo: string, readonly reintentarEn: number | null = null) {
     super(codigo);
@@ -59,11 +74,12 @@ export class AdminOrdersService {
     private readonly solicitar: typeof fetch = fetch,
   ) {}
 
-  private async api<T>(ruta: string, metodo: 'GET' | 'POST' = 'GET'): Promise<T> {
+  private async api<T>(ruta: string, metodo: 'GET' | 'POST' = 'GET', cuerpo?: object): Promise<T> {
     const respuesta = await this.solicitar(`/api/admin/pedidos${ruta}`, {
       method: metodo,
-      headers: { Authorization: `Bearer ${this.token()}`, 'Cache-Control': 'no-store' },
+      headers: { Authorization: `Bearer ${this.token()}`, 'Cache-Control': 'no-store', ...(cuerpo && { 'Content-Type': 'application/json' }) },
       cache: 'no-store',
+      body: cuerpo && JSON.stringify(cuerpo),
       signal: AbortSignal.timeout(15000),
     });
     const contenido: unknown = await respuesta.json().catch(() => ({}));
@@ -106,6 +122,17 @@ export class AdminOrdersService {
     if (respuesta?.pedido?.id_pedido !== id || respuesta.pedido.estado !== 'confirmado' ||
         !Array.isArray(respuesta.pedido.detalles) || !respuesta.pedido.pago || typeof respuesta.pedido.total !== 'string' ||
         typeof respuesta.idempotente !== 'boolean') {
+      throw new ErrorPedidosApi(503, 'respuesta_invalida');
+    }
+    return respuesta;
+  }
+
+  async cancelar(id: string, motivo: string): Promise<ResultadoCancelacion> {
+    const respuesta = await this.api<ResultadoCancelacion>(`/${encodeURIComponent(id)}/cancelacion`, 'POST', { motivo });
+    if (respuesta?.pedido?.id_pedido !== id || respuesta.pedido.estado !== 'cancelado' ||
+        typeof respuesta.pedido.codigo !== 'string' || typeof respuesta.pedido.total !== 'string' ||
+        !respuesta.pedido.pago || typeof respuesta.pedido.pago.estado !== 'string' ||
+        typeof respuesta.idempotente !== 'boolean' || typeof respuesta.requiere_devolucion_manual !== 'boolean') {
       throw new ErrorPedidosApi(503, 'respuesta_invalida');
     }
     return respuesta;
