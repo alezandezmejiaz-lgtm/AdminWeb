@@ -31,8 +31,12 @@
         @if (seleccionada.estado !== 'bloqueado') {
           <button type="button" class="boton secundario" [disabled]="ocupado()" (click)="preparar(confirmacion, {tipo: 'estado', estado: seleccionada.estado === 'activo' ? 'inactivo' : 'activo'})">{{ seleccionada.estado === 'activo' ? 'Desactivar' : 'Activar' }} cuenta</button>
         }
+        @if (seleccionada.estado === 'activo') {
+          <button type="button" class="boton secundario" [disabled]="ocupado() || (seleccionada.rol === 'Administrador' && (!idPropio() || seleccionada.id_usuario === idPropio()))" (click)="preparar(confirmacion, {tipo: 'codigo'})">Emitir código de restablecimiento</button>
+          @if (seleccionada.rol === 'Administrador' && seleccionada.id_usuario === idPropio()) { <p>No puede emitir un código para su propia cuenta administrativa.</p> }
+          @if (seleccionada.rol === 'Administrador' && !idPropio()) { <p>No se pudo identificar su cuenta. Vuelva a iniciar sesión para habilitar esta acción.</p> }
+        }
         @if (seleccionada.rol === 'Usuario' && seleccionada.estado === 'activo') {
-          <button type="button" class="boton secundario" [disabled]="ocupado()" (click)="preparar(confirmacion, {tipo: 'codigo'})">Emitir código de restablecimiento</button>
           <button type="button" class="boton secundario" [disabled]="ocupado()" (click)="preparar(confirmacion, {tipo: 'edad'})">Verificar edad presencialmente</button>
         }
       </div>
@@ -59,7 +63,7 @@
     </section>
     <section class="tarjeta" aria-labelledby="titulo-alta">
       <h2 id="titulo-alta">Nueva cuenta administrativa</h2>
-      <p>La cuenta se crea sin contraseña inicial conocida. El procedimiento para establecerla aún requiere decisión del responsable.</p>
+      <p>La cuenta se crea sin contraseña inicial conocida. Tras verificar la identidad presencialmente, emita un código para que su titular establezca la contraseña en el acceso.</p>
       <form class="alta" (submit)="crear($event)">
         <label>Nombre completo<input name="nombre_completo" maxlength="150" required /></label>
         <label>Correo electrónico<input name="correo" type="email" maxlength="150" required /></label>

@@ -36,21 +36,31 @@
           @if (error()) {
             <p class="mensaje error" role="alert">{{ error() }}</p>
           }
+          @if (avisoRecuperacion()) {
+            <p class="mensaje" role="status">{{ avisoRecuperacion() }}</p>
+          }
           <label>Correo electrónico <input name="correo" type="email" autocomplete="username" maxlength="150" required /></label>
           <label>Contraseña <input name="contrasena" type="password" autocomplete="current-password" required /></label>
           <button class="btn" type="submit" [disabled]="ocupado()">{{ ocupado() ? 'Comprobando…' : 'Iniciar sesión' }}</button>
-          <button #botonRecuperacion class="recuperacion" type="button" aria-haspopup="dialog" (click)="recuperacionDialog.showModal()">Recuperación de contraseña</button>
+          <button #botonRecuperacion class="recuperacion" type="button" aria-haspopup="dialog" (click)="abrirRecuperacion(recuperacionDialog)">Restablecer con código</button>
         </form>
       </section>
     </div>
-    <dialog #recuperacionDialog class="dialogo-recuperacion" aria-labelledby="titulo-recuperacion" (close)="botonRecuperacion.focus()">
+    <dialog #recuperacionDialog class="dialogo-recuperacion" aria-labelledby="titulo-recuperacion" (close)="cerrarRecuperacion(recuperacionDialog); botonRecuperacion.focus()">
       <div class="cabecera-recuperacion">
         <h2 id="titulo-recuperacion">Recuperar contraseña</h2>
         <form method="dialog">
           <button class="cerrar-recuperacion" type="submit">Cerrar <span aria-hidden="true">×</span></button>
         </form>
       </div>
-      <p>La recuperación de contraseña aún no está disponible. No se envía ningún correo ni se cambia la contraseña.</p>
+      <p>Use el código entregado presencialmente por un Administrador autorizado. El código es de uso único y tiene vigencia limitada.</p>
+      @if (errorRecuperacion()) { <p class="mensaje error" role="alert">{{ errorRecuperacion() }}</p> }
+      <form class="formulario-recuperacion" (submit)="restablecer($event, recuperacionDialog)">
+        <label>Correo electrónico <input name="correo" type="email" autocomplete="username" maxlength="150" required /></label>
+        <label>Código <input name="codigo" type="text" autocomplete="off" maxlength="512" required /></label>
+        <label>Nueva contraseña <input name="contrasena_nueva" type="password" autocomplete="new-password" minlength="8" maxlength="128" required /></label>
+        <button class="btn" type="submit" [disabled]="restableciendo()">{{ restableciendo() ? 'Restableciendo…' : 'Restablecer contraseña' }}</button>
+      </form>
     </dialog>
   </main>
 } @else {

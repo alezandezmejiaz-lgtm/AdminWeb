@@ -20,6 +20,8 @@
 .cabecera-recuperacion h2 { font-size: 1.25rem; font-weight: 700; }
 .cerrar-recuperacion { min-width: 44px; min-height: 44px; padding: .5rem .75rem; color: var(--texto); background: #fff; border: 1px solid var(--borde); border-radius: 8px; }
 .dialogo-recuperacion p { margin: 1rem 0 0; }
+.dialogo-recuperacion .formulario-recuperacion { display: grid; gap: 1rem; margin-top: 1rem; }
+.dialogo-recuperacion .mensaje { margin-top: 1rem; }
 
 @media (min-width: 701px) and (max-width: 1199px) {
   .marca { padding-right: clamp(1.5rem, 3vw, 2.8rem); padding-left: clamp(1.5rem, 3vw, 2.8rem); }

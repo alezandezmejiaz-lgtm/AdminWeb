@@ -7,6 +7,7 @@ import {
 } from '../admin-catalog/admin-catalog.component';
 import { AdminOrdersComponent } from '../admin-orders/admin-orders.component';
 import { AdminUsuariosComponent } from '../admin-usuarios/admin-usuarios.component';
+import { RestablecimientoService, mensajeRestablecimiento } from './restablecimiento.service';
 
 interface Categoria {
   id: string;
@@ -82,6 +83,10 @@ export class PanelComponent {
   readonly ocupado = signal(false);
   readonly aviso = signal('');
   readonly error = signal('');
+  readonly avisoRecuperacion = signal('');
+  readonly errorRecuperacion = signal('');
+  readonly restableciendo = signal(false);
+  private readonly restablecimiento = new RestablecimientoService();
   readonly categorias = signal<Categoria[]>([]);
   readonly productos = signal<Producto[]>([]);
 
@@ -257,6 +262,46 @@ export class PanelComponent {
     const datos = await this.api<{ categorias: Categoria[]; productos: Producto[] }>('GET', 'catalogo');
     this.categorias.set(datos.categorias);
     this.productos.set(datos.productos);
+  }
+
+  abrirRecuperacion(dialogo: HTMLDialogElement): void {
+    this.errorRecuperacion.set('');
+    dialogo.showModal();
+  }
+
+  cerrarRecuperacion(dialogo: HTMLDialogElement): void {
+    dialogo.querySelector('form')?.reset();
+    this.errorRecuperacion.set('');
+  }
+
+  async restablecer(evento: Event, dialogo: HTMLDialogElement): Promise<void> {
+    evento.preventDefault();
+    if (this.restableciendo()) return;
+    const formulario = evento.target as HTMLFormElement;
+    const datos = new FormData(formulario);
+    const correo = String(datos.get('correo') ?? '').trim();
+    const codigo = String(datos.get('codigo') ?? '');
+    const contrasena_nueva = String(datos.get('contrasena_nueva') ?? '');
+    const longitud = Array.from(contrasena_nueva).length;
+    (formulario.elements.namedItem('codigo') as HTMLInputElement).value = '';
+    (formulario.elements.namedItem('contrasena_nueva') as HTMLInputElement).value = '';
+    this.errorRecuperacion.set('');
+    this.avisoRecuperacion.set('');
+    if (longitud < 8 || longitud > 128) {
+      this.errorRecuperacion.set('La nueva contraseña debe contener entre 8 y 128 caracteres.');
+      return;
+    }
+    this.restableciendo.set(true);
+    try {
+      await this.restablecimiento.canjear({ correo, codigo, contrasena_nueva });
+      this.avisoRecuperacion.set('Contraseña restablecida. Inicie sesión con su nueva contraseña.');
+      dialogo.close();
+      this.cerrarRecuperacion(dialogo);
+    } catch (error) {
+      this.errorRecuperacion.set(mensajeRestablecimiento(error));
+    } finally {
+      this.restableciendo.set(false);
+    }
   }
 
   credencialPedidos(): string {

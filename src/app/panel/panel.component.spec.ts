@@ -85,3 +85,59 @@ describe('PanelComponent + AdminOrdersComponent: 401 con dobles HTTP', () => {
     expect(fixture.nativeElement.textContent).not.toContain('0990000000');
   });
 });
+
+describe('PanelComponent: restablecimiento público con dobles HTTP', () => {
+  it('canjea el código sin sesión, limpia entradas y regresa al acceso con aviso', async () => {
+    const solicitar = vi.fn(async (ruta: string) => {
+      if (ruta === '/api/usuarios/restablecimiento') return json({ restablecido: true });
+      throw new Error('Ruta inesperada en el doble HTTP.');
+    });
+    vi.stubGlobal('fetch', solicitar);
+    const fixture = TestBed.createComponent(PanelComponent);
+    fixture.componentInstance.intro.set(false);
+    fixture.detectChanges();
+    const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('.dialogo-recuperacion');
+    dialogo.showModal = vi.fn();
+    dialogo.close = vi.fn();
+    (fixture.nativeElement.querySelector('.recuperacion') as HTMLButtonElement).click();
+    expect(dialogo.showModal).toHaveBeenCalledOnce();
+    const formulario: HTMLFormElement = dialogo.querySelector('.formulario-recuperacion')!;
+    (formulario.elements.namedItem('correo') as HTMLInputElement).value = 'ficticio@example.invalid';
+    (formulario.elements.namedItem('codigo') as HTMLInputElement).value = 'codigo-ficticio';
+    (formulario.elements.namedItem('contrasena_nueva') as HTMLInputElement).value = 'clave-ficticia';
+    const evento = new Event('submit', { cancelable: true });
+    Object.defineProperty(evento, 'target', { value: formulario });
+    await fixture.componentInstance.restablecer(evento, dialogo);
+    fixture.detectChanges();
+    expect(solicitar).toHaveBeenCalledOnce();
+    expect(dialogo.close).toHaveBeenCalledOnce();
+    expect(fixture.nativeElement.textContent).toContain('Contraseña restablecida');
+    expect(fixture.componentInstance.autenticado()).toBe(false);
+    expect((formulario.elements.namedItem('codigo') as HTMLInputElement).value).toBe('');
+    expect((formulario.elements.namedItem('contrasena_nueva') as HTMLInputElement).value).toBe('');
+  });
+
+  it.each([
+    ['codigo_no_valido', 400, 'Código no válido o vencido'],
+    ['contrasena_debil', 400, '8 y 128'],
+    ['demasiados_intentos', 429, 'Demasiados intentos'],
+    ['no_disponible', 503, 'no está disponible'],
+  ] as const)('muestra %s sin filtrar el código ni iniciar sesión', async (codigoError, estado, mensaje) => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ error: codigoError }, estado)));
+    const fixture = TestBed.createComponent(PanelComponent);
+    fixture.componentInstance.intro.set(false);
+    fixture.detectChanges();
+    const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('.dialogo-recuperacion');
+    const formulario: HTMLFormElement = dialogo.querySelector('.formulario-recuperacion')!;
+    (formulario.elements.namedItem('correo') as HTMLInputElement).value = 'ficticio@example.invalid';
+    (formulario.elements.namedItem('codigo') as HTMLInputElement).value = 'codigo-ficticio';
+    (formulario.elements.namedItem('contrasena_nueva') as HTMLInputElement).value = 'clave-ficticia';
+    const evento = new Event('submit', { cancelable: true });
+    Object.defineProperty(evento, 'target', { value: formulario });
+    await fixture.componentInstance.restablecer(evento, dialogo);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.dialogo-recuperacion [role="alert"]')?.textContent).toContain(mensaje);
+    expect(fixture.nativeElement.textContent).not.toContain('codigo-ficticio');
+    expect(fixture.componentInstance.autenticado()).toBe(false);
+  });
+});

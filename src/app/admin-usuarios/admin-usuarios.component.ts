@@ -11,6 +11,14 @@ type Operacion = { tipo: 'rol'; rol: RolCuenta } | { tipo: 'estado'; estado: 'ac
 })
 export class AdminUsuariosComponent implements OnInit {
   readonly token = input.required<string>();
+  readonly idPropio = computed<string | null>(() => {
+    try {
+      const segmentos = this.token().split('.');
+      if (segmentos.length !== 3) return null;
+      const datos: unknown = JSON.parse(atob(segmentos[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return datos && typeof datos === 'object' && 'sub' in datos && typeof datos.sub === 'string' && /^[1-9]\d{0,18}$/.test(datos.sub) ? datos.sub : null;
+    } catch { return null; }
+  });
   readonly sesionVencida = output<void>();
   private readonly injector = inject(Injector);
   readonly tituloDetalle = viewChild<ElementRef<HTMLElement>>('tituloDetalle');
@@ -136,7 +144,7 @@ export class AdminUsuariosComponent implements OnInit {
     try {
       await this.servicio.crear({ nombre_completo: String(datos.get('nombre_completo')).trim(), correo: String(datos.get('correo')).trim(), ...(telefono ? { telefono } : {}), contrasena_actual: String(datos.get('contrasena_actual')) });
       formulario.reset();
-      this.aviso.set('Cuenta administrativa creada. La activación de su contraseña requiere un procedimiento autorizado; no entregue una contraseña desde este panel.');
+      this.aviso.set('Cuenta administrativa creada. Verifique presencialmente la identidad del titular y emita un código para que establezca su contraseña en el acceso.');
       await this.cargar();
     } catch (error) { this.fallo(error); }
     finally {
@@ -148,6 +156,7 @@ export class AdminUsuariosComponent implements OnInit {
 
   preparar(dialogo: HTMLDialogElement, operacion: Operacion): void {
     if (this.ocupado()) return;
+    if (operacion.tipo === 'codigo' && this.cuenta()?.rol === 'Administrador' && (!this.idPropio() || this.cuenta()?.id_usuario === this.idPropio())) return;
     this.limpiarCodigo();
     this.operacion.set(operacion);
     this.error.set('');
@@ -166,6 +175,7 @@ export class AdminUsuariosComponent implements OnInit {
     const operacion = this.operacion();
     const cuenta = this.cuenta();
     if (!operacion || this.ocupado() || (operacion.tipo !== 'permiso' && !cuenta)) return;
+    if (operacion.tipo === 'codigo' && cuenta?.rol === 'Administrador' && (!this.idPropio() || cuenta.id_usuario === this.idPropio())) return;
     const form = evento.target as HTMLFormElement;
     const clave = String(new FormData(form).get('contrasena_actual') ?? '');
     const identidad = (form.elements.namedItem('identidad') as HTMLInputElement | null)?.checked;
