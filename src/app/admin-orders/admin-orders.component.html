@@ -2,7 +2,7 @@
   <header class="encabezado">
     <p class="contexto">Administración / Pedidos</p>
     <h1 #tituloListado id="titulo-pedidos" tabindex="-1">Pedidos</h1>
-    <p>Retiro en el local · consulta y confirmación sujetas a permisos del Backend.</p>
+    <p>Retiro y domicilio · consulta y gestión sujetas a permisos y reglas del Backend.</p>
   </header>
   @if (error()) { <p class="alerta error" role="alert">{{ error() }}</p> }
   @if (aviso()) { <p class="alerta exito" role="status">{{ aviso() }}</p> }
@@ -47,7 +47,7 @@
         @if (actual.pago.metodo === 'efectivo' && actual.pago.estado === 'pendiente') {
           <p class="nota">Se cobra en la entrega. Confirmar el pedido no confirma ni cobra el pago.</p>
         }
-        <p class="nota">Antes de confirmar, el Backend verifica horario, existencias, pago y edad. Solo el Backend descuenta stock una vez.</p>
+        <p class="nota">Al confirmar inicialmente, el Backend verifica horario, existencias, pago y edad. Solo el Backend descuenta stock una vez.</p>
         @if (actual.estado === 'pendiente' && actual.modalidad_entrega === 'retiro' && actual.pago.metodo === 'efectivo' && actual.pago.estado === 'pendiente') {
           <button #origen class="boton confirmar" type="button" [disabled]="ocupado()" (click)="solicitarConfirmacion(dialogo, origen)">Confirmar pedido</button>
         } @else {
@@ -55,6 +55,16 @@
         }
         @if (actual.estado === 'pendiente' || actual.estado === 'confirmado' || actual.estado === 'en_preparacion' || actual.estado === 'preparado') {
           <button #origenCancelacion class="boton cancelar" type="button" [disabled]="ocupado()" (click)="solicitarCancelacion(dialogoCancelar, origenCancelacion)">Cancelar pedido</button>
+        }
+        @if (actual.estado === 'confirmado') {
+          <button #origenPreparacion class="boton" type="button" [disabled]="ocupado()" (click)="solicitarGestion(dialogoGestion, origenPreparacion, 'preparacion')">Iniciar preparación</button>
+        }
+        @if (actual.estado === 'en_preparacion') {
+          <button #origenListo class="boton" type="button" [disabled]="ocupado()" (click)="solicitarGestion(dialogoGestion, origenListo, 'listo')">Marcar listo</button>
+        }
+        @if (actual.estado === 'preparado') {
+          <button #origenEntrega class="boton confirmar" type="button" [disabled]="ocupado()" (click)="solicitarGestion(dialogoGestion, origenEntrega, 'entrega')">Entregar pedido</button>
+          <button #origenIncidencia class="boton incidencia" type="button" [disabled]="ocupado()" (click)="solicitarGestion(dialogoGestion, origenIncidencia, 'incidencia')">Registrar incidencia</button>
         }
         <button class="enlace" type="button" [disabled]="ocupado()" (click)="abrir(actual.id_pedido)">Actualizar detalle</button>
       </section>
@@ -97,6 +107,36 @@
   <h2 id="titulo-confirmar">¿Confirmar este pedido?</h2>
   <p>El Backend verificará horario, stock, pago y edad. Si autoriza la operación, descontará existencias una sola vez. El efectivo se cobra en la entrega.</p>
   <div class="acciones"><button class="boton secundario" type="button" (click)="dialogo.close()">Volver sin confirmar</button><button class="boton confirmar" type="button" (click)="confirmar(dialogo)">Sí, solicitar confirmación</button></div>
+</dialog>
+<dialog #dialogoGestion aria-labelledby="titulo-gestion" (close)="cerrarGestion(dialogoGestion); devolverFoco()">
+  <h2 id="titulo-gestion">Confirmar gestión del pedido</h2>
+  @if (operacionGestion(); as operacion) {
+    @switch (operacion) {
+      @case ('preparacion') { <p>¿Iniciar la preparación? El servidor verificará el estado y sus permisos antes de cambiar el pedido.</p> }
+      @case ('listo') { <p>¿Marcar el pedido como listo para retiro o entrega? El servidor verificará el estado antes de aplicarlo.</p> }
+      @case ('entrega') { <p>Compruebe personalmente el documento válido, la mayoría de edad y la coincidencia del receptor. Si alguna verificación falla, no entregue el pedido y registre una incidencia. No introduzca ni conserve datos del documento.</p> }
+      @case ('incidencia') { <p>Registrar una incidencia mantiene el pedido preparado. Cada solicitud crea un registro nuevo: ante un error, consulte el detalle antes de repetirla.</p> }
+    }
+    @if (errorGestion()) { <p class="alerta error" role="alert">{{ errorGestion() }}</p> }
+    <form (submit)="gestionar($event, dialogoGestion)">
+      @if (operacion === 'entrega') {
+        <label class="casilla"><input name="identidad_verificada" type="checkbox" required /> Comprobé un documento válido de identidad del receptor.</label>
+        <label class="casilla"><input name="edad_verificada" type="checkbox" required /> Comprobé que el receptor es mayor de edad.</label>
+        <label class="casilla"><input name="receptor_coincide" type="checkbox" required /> Comprobé que el receptor coincide con la persona autorizada.</label>
+        @if (pedido()?.pago?.metodo === 'efectivo' && pedido()?.pago?.estado === 'pendiente') {
+          <label class="casilla"><input name="efectivo_recibido" type="checkbox" required /> Recibí el pago en efectivo por el importe indicado.</label>
+        }
+        @if (pedido()?.pago?.metodo === 'banca_movil' && pedido()?.pago?.estado !== 'confirmado') {
+          <p class="nota">El servidor rechazará la entrega si el pago de banca móvil no está confirmado. Un comprobante por sí solo no confirma el pago.</p>
+        }
+      }
+      @if (operacion === 'incidencia') {
+        <label for="motivo-incidencia">Motivo de la incidencia<textarea id="motivo-incidencia" name="motivo" maxlength="255" rows="3" required></textarea></label>
+        <p class="nota">No incluya datos ni imágenes del documento en el motivo.</p>
+      }
+      <div class="acciones"><button type="button" class="boton secundario" [disabled]="ocupado()" (click)="dialogoGestion.close()">Volver sin cambios</button><button type="submit" class="boton" [disabled]="ocupado()">{{ operacion === 'incidencia' ? 'Confirmar incidencia' : operacion === 'entrega' ? 'Confirmar entrega' : 'Confirmar cambio de estado' }}</button></div>
+    </form>
+  }
 </dialog>
 <dialog #dialogoCancelar aria-labelledby="titulo-cancelar" (close)="devolverFoco()">
   <h2 id="titulo-cancelar">¿Cancelar este pedido?</h2>

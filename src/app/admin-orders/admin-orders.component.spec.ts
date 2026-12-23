@@ -276,4 +276,186 @@ describe('AdminOrdersComponent (dobles HTTP declarados)', () => {
     expect(fixture.componentInstance.aviso()).toBe('');
     expect(fixture.componentInstance.devolucionPendiente()).toBe(false);
   });
+
+  it.each([
+    ['confirmado', ['Iniciar preparación'], ['Marcar listo', 'Entregar pedido', 'Registrar incidencia']],
+    ['en_preparacion', ['Marcar listo'], ['Iniciar preparación', 'Entregar pedido', 'Registrar incidencia']],
+    ['preparado', ['Entregar pedido', 'Registrar incidencia'], ['Iniciar preparación', 'Marcar listo']],
+    ['entregado', [], ['Iniciar preparación', 'Marcar listo', 'Entregar pedido', 'Registrar incidencia']],
+    ['cancelado', [], ['Iniciar preparación', 'Marcar listo', 'Entregar pedido', 'Registrar incidencia']],
+  ] as const)('ofrece operaciones de gestión solo en estado %s', async (estado, disponibles, ausentes) => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => json(url.endsWith('/12') ? { pedido: { ...detalle, estado } } : listado)));
+    const fixture = TestBed.createComponent(AdminOrdersComponent);
+    await preparar(fixture);
+    await fixture.componentInstance.abrir('12');
+    await fixture.whenStable();
+    const acciones = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('section[aria-label="Pago y gestión del pedido"] button')).map(b => b.textContent ?? '');
+    for (const texto of disponibles) expect(acciones.some(a => a.includes(texto))).toBe(true);
+    for (const texto of ausentes) expect(acciones.some(a => a.includes(texto))).toBe(false);
+  });
+
+  it('inicia preparación solo tras diálogo y resultado del servidor; refleja idempotencia sin efectos repetidos', async () => {
+    let resolver!: (respuesta: Response) => void;
+    let estado = 'confirmado';
+    const solicitar = vi.fn((url: string) => url.endsWith('/preparacion') ? new Promise<Response>(r => { resolver = r; }) : Promise.resolve(json(url.endsWith('/12') ? { pedido: { ...detalle, estado } } : listado)));
+    vi.stubGlobal('fetch', solicitar);
+    const fixture = TestBed.createComponent(AdminOrdersComponent);
+    await preparar(fixture);
+    await fixture.componentInstance.abrir('12');
+    await fixture.whenStable();
+    const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('#titulo-gestion').closest('dialog');
+    dialogo.showModal = vi.fn();
+    dialogo.close = vi.fn();
+    const origen: HTMLButtonElement = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('section[aria-label="Pago y gestión del pedido"] button')).find(b => b.textContent?.includes('Iniciar preparación'))!;
+    origen.click();
+    await fixture.whenStable();
+    expect(dialogo.showModal).toHaveBeenCalledOnce();
+    expect(solicitar.mock.calls.some(([url]) => url.endsWith('/preparacion'))).toBe(false);
+    const form: HTMLFormElement = dialogo.querySelector('form')!;
+    const evento = new Event('submit', { cancelable: true });
+    Object.defineProperty(evento, 'target', { value: form });
+    const operacion = fixture.componentInstance.gestionar(evento, dialogo);
+    expect(fixture.componentInstance.pedido()?.estado).toBe('confirmado');
+    estado = 'en_preparacion';
+    resolver(json({ pedido: { id_pedido: '12', codigo: 'PED-FICTICIO', estado, modalidad_entrega: 'retiro', subtotal: '17.50', costo_entrega: '0.00', total: '17.50', observaciones: null, fecha_pedido: detalle.fecha_pedido, pago: { metodo: 'efectivo', estado: 'pendiente', monto: '17.50' } }, idempotente: true }));
+    await operacion;
+    await fixture.whenStable();
+    expect(fixture.componentInstance.pedido()?.estado).toBe('en_preparacion');
+    expect(fixture.componentInstance.aviso()).toContain('ya se había realizado');
+    const [, opciones] = solicitar.mock.calls.find(([url]) => url.endsWith('/preparacion')) as unknown as [string, RequestInit];
+    expect(opciones.body).toBeUndefined();
+  });
+
+  it('marca listo tras confirmación sin cuerpo, conservando el detalle autorizado del servidor', async () => {
+    let estado = 'en_preparacion';
+    const solicitar = vi.fn(async (url: string) => {
+      if (url.endsWith('/listo')) {
+        estado = 'preparado';
+        return json({ pedido: { id_pedido: '12', codigo: 'PED-FICTICIO', estado, modalidad_entrega: 'retiro', subtotal: '17.50', costo_entrega: '0.00', total: '17.50', observaciones: null, fecha_pedido: detalle.fecha_pedido, pago: { metodo: 'efectivo', estado: 'pendiente', monto: '17.50' } }, idempotente: false });
+      }
+      return json(url.endsWith('/12') ? { pedido: { ...detalle, estado } } : listado);
+    });
+    vi.stubGlobal('fetch', solicitar);
+    const fixture = TestBed.createComponent(AdminOrdersComponent);
+    await preparar(fixture);
+    await fixture.componentInstance.abrir('12');
+    const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('#titulo-gestion').closest('dialog');
+    dialogo.showModal = vi.fn();
+    dialogo.close = vi.fn();
+    fixture.componentInstance.solicitarGestion(dialogo, document.createElement('button'), 'listo');
+    fixture.detectChanges();
+    const form: HTMLFormElement = dialogo.querySelector('form')!;
+    const evento = new Event('submit', { cancelable: true });
+    Object.defineProperty(evento, 'target', { value: form });
+    await fixture.componentInstance.gestionar(evento, dialogo);
+    expect(fixture.componentInstance.pedido()?.estado).toBe('preparado');
+    expect(fixture.componentInstance.aviso()).toContain('marcado como listo');
+    const [, opciones] = solicitar.mock.calls.find(([url]) => url.endsWith('/listo')) as unknown as [string, RequestInit];
+    expect(opciones.body).toBeUndefined();
+  });
+
+  it('impide entregar sin declaraciones y envía solo verificaciones y efectivo recibido cuando está pendiente', async () => {
+    let estado = 'preparado';
+    let pago = 'pendiente';
+    const solicitar = vi.fn(async (url: string) => {
+      if (url.endsWith('/entrega')) {
+        estado = 'entregado';
+        pago = 'confirmado';
+        return json({ pedido: { id_pedido: '12', codigo: 'PED-FICTICIO', estado, modalidad_entrega: 'retiro', subtotal: '17.50', costo_entrega: '0.00', total: '17.50', observaciones: null, fecha_pedido: detalle.fecha_pedido, pago: { metodo: 'efectivo', estado: pago, monto: '17.50' } }, idempotente: false });
+      }
+      return json(url.endsWith('/12') ? { pedido: { ...detalle, estado, pago: { ...detalle.pago, estado: pago } } } : listado);
+    });
+    vi.stubGlobal('fetch', solicitar);
+    const fixture = TestBed.createComponent(AdminOrdersComponent);
+    await preparar(fixture);
+    await fixture.componentInstance.abrir('12');
+    const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('#titulo-gestion').closest('dialog');
+    dialogo.showModal = vi.fn();
+    dialogo.close = vi.fn();
+    fixture.componentInstance.solicitarGestion(dialogo, document.createElement('button'), 'entrega');
+    fixture.detectChanges();
+    const form: HTMLFormElement = dialogo.querySelector('form')!;
+    const evento = new Event('submit', { cancelable: true });
+    Object.defineProperty(evento, 'target', { value: form });
+    await fixture.componentInstance.gestionar(evento, dialogo);
+    expect(fixture.componentInstance.errorGestion()).toContain('No entregue');
+    expect(solicitar.mock.calls.some(([url]) => url.endsWith('/entrega'))).toBe(false);
+    for (const nombre of ['identidad_verificada', 'edad_verificada', 'receptor_coincide', 'efectivo_recibido']) (form.elements.namedItem(nombre) as HTMLInputElement).checked = true;
+    fixture.componentInstance.cerrarGestion(dialogo);
+    expect((form.elements.namedItem('identidad_verificada') as HTMLInputElement).checked).toBe(false);
+    fixture.componentInstance.solicitarGestion(dialogo, document.createElement('button'), 'entrega');
+    fixture.detectChanges();
+    const formularioNuevo: HTMLFormElement = dialogo.querySelector('form')!;
+    for (const nombre of ['identidad_verificada', 'edad_verificada', 'receptor_coincide', 'efectivo_recibido']) (formularioNuevo.elements.namedItem(nombre) as HTMLInputElement).checked = true;
+    const eventoNuevo = new Event('submit', { cancelable: true });
+    Object.defineProperty(eventoNuevo, 'target', { value: formularioNuevo });
+    await fixture.componentInstance.gestionar(eventoNuevo, dialogo);
+    expect(fixture.componentInstance.pedido()?.estado).toBe('entregado');
+    expect(fixture.componentInstance.pedido()?.pago.estado).toBe('confirmado');
+    const [, opciones] = solicitar.mock.calls.find(([url]) => url.endsWith('/entrega')) as unknown as [string, RequestInit];
+    expect(JSON.parse(opciones.body as string)).toEqual({ identidad_verificada: true, edad_verificada: true, receptor_coincide: true, efectivo_recibido: true });
+    expect(opciones.body).not.toContain('documento');
+  });
+
+  it('incidencia exige motivo y no cambia el estado preparado; cada envío es nuevo', async () => {
+    const preparado = { ...detalle, estado: 'preparado' };
+    const solicitar = vi.fn(async (url: string) => json(url.endsWith('/incidencia') ? { pedido: { id_pedido: '12', codigo: 'PED-FICTICIO', estado: 'preparado', modalidad_entrega: 'retiro', subtotal: '17.50', costo_entrega: '0.00', total: '17.50', observaciones: null, fecha_pedido: detalle.fecha_pedido, pago: { metodo: 'efectivo', estado: 'pendiente', monto: '17.50' } }, idempotente: false } : url.endsWith('/12') ? { pedido: preparado } : listado));
+    vi.stubGlobal('fetch', solicitar);
+    const fixture = TestBed.createComponent(AdminOrdersComponent);
+    await preparar(fixture);
+    await fixture.componentInstance.abrir('12');
+    const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('#titulo-gestion').closest('dialog');
+    dialogo.showModal = vi.fn();
+    dialogo.close = vi.fn();
+    fixture.componentInstance.solicitarGestion(dialogo, document.createElement('button'), 'incidencia');
+    fixture.detectChanges();
+    const form: HTMLFormElement = dialogo.querySelector('form')!;
+    const evento = new Event('submit', { cancelable: true });
+    Object.defineProperty(evento, 'target', { value: form });
+    await fixture.componentInstance.gestionar(evento, dialogo);
+    expect(fixture.componentInstance.errorGestion()).toContain('motivo');
+    expect(solicitar.mock.calls.some(([url]) => url.endsWith('/incidencia'))).toBe(false);
+    (form.elements.namedItem('motivo') as HTMLTextAreaElement).value = 'Identidad no verificable';
+    await fixture.componentInstance.gestionar(evento, dialogo);
+    expect(fixture.componentInstance.pedido()?.estado).toBe('preparado');
+    expect(fixture.componentInstance.aviso()).toContain('cada solicitud registra una incidencia nueva');
+    const [, opciones] = solicitar.mock.calls.find(([url]) => url.endsWith('/incidencia')) as unknown as [string, RequestInit];
+    expect(JSON.parse(opciones.body as string)).toEqual({ motivo: 'Identidad no verificable' });
+  });
+
+  it.each([
+    [401, 'sesion_no_valida', 'Inicie sesión nuevamente'],
+    [403, 'sin_permiso', 'Solicite acceso'],
+    [404, 'no_encontrado', 'Vuelva al listado'],
+    [409, 'transicion_no_permitida', 'Actualice el detalle'],
+    [409, 'estado_cambiado', 'Actualice el pedido'],
+    [409, 'pago_no_confirmado', 'pago no está confirmado'],
+    [422, 'entrega_no_verificada', 'registre una incidencia'],
+    [503, 'no_disponible', 'Actualice el pedido'],
+  ] as const)('gestión de entrega %s %s explica el rechazo sin declarar éxito', async (estado, codigo, esperado) => {
+    const solicitar = vi.fn(async (url: string) => json(url.endsWith('/entrega') ? { error: codigo } : url.endsWith('/12') ? { pedido: { ...detalle, estado: 'preparado' } } : listado, url.endsWith('/entrega') ? estado : 200));
+    vi.stubGlobal('fetch', solicitar);
+    const fixture = TestBed.createComponent(AdminOrdersComponent);
+    await preparar(fixture);
+    await fixture.componentInstance.abrir('12');
+    const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('#titulo-gestion').closest('dialog');
+    dialogo.close = vi.fn();
+    dialogo.showModal = vi.fn();
+    fixture.componentInstance.solicitarGestion(dialogo, document.createElement('button'), 'entrega');
+    fixture.detectChanges();
+    const form: HTMLFormElement = dialogo.querySelector('form')!;
+    for (const nombre of ['identidad_verificada', 'edad_verificada', 'receptor_coincide', 'efectivo_recibido']) (form.elements.namedItem(nombre) as HTMLInputElement).checked = true;
+    const evento = new Event('submit', { cancelable: true });
+    Object.defineProperty(evento, 'target', { value: form });
+    const vencida = vi.fn();
+    fixture.componentInstance.sesionVencida.subscribe(vencida);
+    await fixture.componentInstance.gestionar(evento, dialogo);
+    await fixture.whenStable();
+    if (estado === 401) expect(vencida).toHaveBeenCalledOnce();
+    else expect(fixture.nativeElement.querySelector('.alerta.error')?.textContent).toContain(esperado);
+    expect(fixture.componentInstance.pedido()?.estado).not.toBe('entregado');
+    expect(fixture.componentInstance.aviso()).toBe('');
+    if (estado === 403) expect(fixture.componentInstance.pagina()).toBeNull();
+    if (estado === 422) expect(fixture.componentInstance.pedido()?.estado).toBe('preparado');
+  });
 });

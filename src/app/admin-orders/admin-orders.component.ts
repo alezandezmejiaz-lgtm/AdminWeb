@@ -1,11 +1,12 @@
 import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { AdminOrdersService, ErrorPedidosApi, EstadoPedido, PaginaPedidos, PedidoDetalle } from './admin-orders.service';
+import { AdminOrdersService, DeclaracionEntrega, ErrorPedidosApi, EstadoPedido, PaginaPedidos, PedidoDetalle } from './admin-orders.service';
 
 type EstadoCarga = 'cargando' | 'listo' | 'error' | 'sin_permiso';
+type OperacionGestion = 'preparacion' | 'listo' | 'entrega' | 'incidencia';
 
 const ESTADOS: Record<EstadoPedido, string> = {
   pendiente: 'Pendiente', confirmado: 'Confirmado', en_preparacion: 'En preparación',
-  preparado: 'Listo para retirar', entregado: 'Entregado', cancelado: 'Cancelado',
+  preparado: 'Listo para retirar o entregar', entregado: 'Entregado', cancelado: 'Cancelado',
 };
 
 /** Mensajes sin eco de datos privados ni detalles internos; cubre E6/E7/E8 Rev. 4 y la falta de red. */
@@ -16,8 +17,10 @@ export function mensajePedidos(error: unknown): string {
     no_encontrado: 'Pedido no encontrado. Vuelva al listado y actualícelo.',
     sin_permiso: 'Su cuenta no tiene permiso para esta operación. Solicite acceso al responsable; no se muestran datos del pedido.',
     sesion_no_valida: 'La sesión terminó. Inicie sesión nuevamente.',
-    transicion_no_permitida: 'El estado actual no permite confirmar ni cancelar. Actualice el detalle del pedido.',
+    transicion_no_permitida: 'El estado actual no permite esta operación. Actualice el detalle del pedido.',
     estado_cambiado: 'Otro administrador cambió el estado. Actualice el pedido antes de decidir.',
+    entrega_no_verificada: 'No se registró la entrega. Compruebe documento válido, mayoría de edad y coincidencia del receptor; registre una incidencia si falla la verificación.',
+    pago_no_confirmado: 'No se registró la entrega porque el pago no está confirmado. Revise el pago y actualice el pedido.',
     stock_insuficiente: 'No hay existencias suficientes. Revise inventario y actualice el pedido; no se descontó stock.',
     producto_no_disponible: 'Hay productos no disponibles. Revise catálogo e inventario antes de confirmar.',
     pago_no_compatible: 'El pago no permite confirmar. Revise el estado del pago en el pedido.',
@@ -59,6 +62,8 @@ export class AdminOrdersComponent implements OnInit {
   readonly aviso = signal('');
   readonly devolucionPendiente = signal(false);
   readonly errorCancelacion = signal('');
+  readonly errorGestion = signal('');
+  readonly operacionGestion = signal<OperacionGestion | null>(null);
   readonly ocupado = signal(false);
   readonly ultimaPagina = computed(() => Math.max(1, Math.ceil((this.pagina()?.paginacion.total ?? 0) / (this.pagina()?.paginacion.limite || 20))));
   readonly etiquetas = ESTADOS;
@@ -145,7 +150,7 @@ export class AdminOrdersComponent implements OnInit {
     void this.cargarLista();
   }
 
-  async abrir(id: string): Promise<void> {
+  async abrir(id: string, conservarAviso = false): Promise<void> {
     if (!/^[1-9]\d{0,18}$/.test(id)) return;
     const n = ++this.secuencia;
     // El botón de la fila desaparece al iniciar E7: conservar un foco lógico durante la carga.
@@ -153,7 +158,7 @@ export class AdminOrdersComponent implements OnInit {
     this.pedido.set(null);
     this.estadoDetalle.set('cargando');
     this.error.set('');
-    this.aviso.set('');
+    if (!conservarAviso) this.aviso.set('');
     this.devolucionPendiente.set(false);
     try {
       const pedido = await this.servicio.detalle(id);
@@ -218,6 +223,74 @@ export class AdminOrdersComponent implements OnInit {
       if (this.estadoLista() === 'listo') afterNextRender(() => this.tituloListado()?.nativeElement.focus(), { injector: this.injector });
     } catch (error) {
       this.fallo(error);
+    } finally {
+      this.ocupado.set(false);
+      this.confirmando.emit(false);
+    }
+  }
+
+  solicitarGestion(dialogo: HTMLDialogElement, origen: HTMLButtonElement, operacion: OperacionGestion): void {
+    const p = this.pedido();
+    if (this.ocupado() || !p || !this.admiteGestion(p.estado, operacion)) return;
+    this.botonOrigen = origen;
+    this.errorGestion.set('');
+    this.operacionGestion.set(operacion);
+    dialogo.showModal();
+  }
+
+  cerrarGestion(dialogo: HTMLDialogElement): void {
+    dialogo.querySelector('form')?.reset();
+    this.operacionGestion.set(null);
+    this.errorGestion.set('');
+  }
+
+  private admiteGestion(estado: EstadoPedido, operacion: OperacionGestion): boolean {
+    return operacion === 'preparacion' ? estado === 'confirmado' : operacion === 'listo' ? estado === 'en_preparacion' : estado === 'preparado';
+  }
+
+  async gestionar(evento: Event, dialogo: HTMLDialogElement): Promise<void> {
+    evento.preventDefault();
+    const p = this.pedido();
+    const operacion = this.operacionGestion();
+    if (!p || !operacion || this.ocupado() || !this.admiteGestion(p.estado, operacion)) return;
+    const datos = new FormData(evento.target as HTMLFormElement);
+    const motivo = String(datos.get('motivo') ?? '').trim();
+    if (operacion === 'incidencia' && (!motivo || Array.from(motivo).length > 255 || /[\u0000-\u001f\u007f]/u.test(motivo))) {
+      this.errorGestion.set('Indique un motivo válido de 1 a 255 caracteres para registrar la incidencia.');
+      return;
+    }
+    const requiereEfectivo = p.pago.metodo === 'efectivo' && p.pago.estado === 'pendiente';
+    if (operacion === 'entrega' && (!datos.has('identidad_verificada') || !datos.has('edad_verificada') || !datos.has('receptor_coincide') || (requiereEfectivo && !datos.has('efectivo_recibido')))) {
+      this.errorGestion.set('No entregue el pedido sin verificar documento válido, mayoría de edad y coincidencia del receptor. Si hay efectivo pendiente, compruebe que recibió el pago. Registre una incidencia si la verificación falla.');
+      return;
+    }
+    (evento.target as HTMLFormElement).reset();
+    dialogo.close();
+    this.operacionGestion.set(null);
+    this.ocupado.set(true);
+    this.confirmando.emit(true);
+    this.error.set('');
+    this.aviso.set('');
+    this.devolucionPendiente.set(false);
+    try {
+      const resultado = operacion === 'preparacion' ? await this.servicio.iniciarPreparacion(p.id_pedido)
+        : operacion === 'listo' ? await this.servicio.marcarListo(p.id_pedido)
+        : operacion === 'incidencia' ? await this.servicio.registrarIncidencia(p.id_pedido, motivo)
+        : await this.servicio.entregar(p.id_pedido, {
+          identidad_verificada: true, edad_verificada: true, receptor_coincide: true,
+          ...(requiereEfectivo ? { efectivo_recibido: true } : {}),
+        } satisfies DeclaracionEntrega);
+      this.aviso.set(operacion === 'incidencia' ? 'Incidencia registrada por el servidor. El pedido sigue preparado; cada solicitud registra una incidencia nueva.'
+        : resultado.idempotente ? 'El servidor indicó que esta transición ya se había realizado. No se repitieron sus efectos.'
+        : operacion === 'preparacion' ? 'Preparación iniciada por el servidor.'
+        : operacion === 'listo' ? 'Pedido marcado como listo por el servidor.' : 'Entrega registrada por el servidor. El pago en efectivo solo se confirma cuando el servidor lo indica.');
+      await this.abrir(p.id_pedido, true);
+    } catch (error) {
+      this.fallo(error);
+      if (!(error instanceof ErrorPedidosApi) || [404, 409, 503].includes(error.estado)) {
+        this.pedido.set(null);
+        this.estadoDetalle.set('error');
+      }
     } finally {
       this.ocupado.set(false);
       this.confirmando.emit(false);

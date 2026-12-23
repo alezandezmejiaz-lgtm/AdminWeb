@@ -58,4 +58,41 @@ describe('AdminOrdersService (dobles HTTP declarados)', () => {
       await expect(servicio.cancelar('12', 'Motivo ficticio')).rejects.toEqual(new ErrorPedidosApi(estado, codigo, estado === 503 ? 1 : null));
     }
   });
+
+  it('envía preparación y listo sin cuerpo; valida estado de destino e idempotencia del servidor', async () => {
+    const pedir = vi.fn(async (url: string) => new Response(JSON.stringify({ pedido: { id_pedido: '12', codigo: 'PED-FICTICIO', estado: url.endsWith('/preparacion') ? 'en_preparacion' : 'preparado', modalidad_entrega: 'retiro', subtotal: '10.00', costo_entrega: '0.00', total: '10.00', observaciones: null, fecha_pedido: '2026-12-17T15:00:00Z', pago: { metodo: 'efectivo', estado: 'pendiente', monto: '10.00' } }, idempotente: true }), { status: 200 }));
+    const servicio = new AdminOrdersService(() => 'ficticio', pedir as typeof fetch);
+    expect((await servicio.iniciarPreparacion('12')).idempotente).toBe(true);
+    expect((await servicio.marcarListo('12')).pedido.estado).toBe('preparado');
+    const solicitudes = pedir.mock.calls as unknown as [string, RequestInit][];
+    expect(solicitudes.map(([url]) => url)).toEqual(['/api/admin/pedidos/12/preparacion', '/api/admin/pedidos/12/listo']);
+    expect(solicitudes.map(([, opciones]) => opciones.method)).toEqual(['POST', 'POST']);
+    expect(solicitudes.map(([, opciones]) => opciones.body)).toEqual([undefined, undefined]);
+    expect(solicitudes[0][1].cache).toBe('no-store');
+  });
+
+  it('entrega con declaración cerrada sin datos de documento y registra incidencia solo con motivo', async () => {
+    const pedir = vi.fn(async (url: string) => new Response(JSON.stringify({ pedido: { id_pedido: '12', codigo: 'PED-FICTICIO', estado: url.endsWith('/entrega') ? 'entregado' : 'preparado', modalidad_entrega: 'domicilio', subtotal: '10.00', costo_entrega: '5.00', total: '15.00', observaciones: null, fecha_pedido: '2026-12-17T15:00:00Z', pago: { metodo: 'efectivo', estado: 'confirmado', monto: '15.00' } }, idempotente: false }), { status: 200 }));
+    const servicio = new AdminOrdersService(() => 'ficticio', pedir as typeof fetch);
+    await servicio.entregar('12', { identidad_verificada: true, edad_verificada: true, receptor_coincide: true, efectivo_recibido: true, documento: 'no-enviar' } as never);
+    await servicio.registrarIncidencia('12', 'Identidad no verificable');
+    const solicitudes = pedir.mock.calls as unknown as [string, RequestInit][];
+    expect(solicitudes.map(([url]) => url)).toEqual(['/api/admin/pedidos/12/entrega', '/api/admin/pedidos/12/incidencia']);
+    expect(solicitudes.map(([, opciones]) => JSON.parse(opciones.body as string))).toEqual([
+      { identidad_verificada: true, edad_verificada: true, receptor_coincide: true, efectivo_recibido: true },
+      { motivo: 'Identidad no verificable' },
+    ]);
+    expect(solicitudes[0][1].headers).toMatchObject({ Authorization: 'Bearer ficticio', 'Content-Type': 'application/json' });
+  });
+
+  it('no declara exitosa una entrega con estado distinto ni incidencia idempotente; propaga 422 y 409', async () => {
+    const servicio = new AdminOrdersService(() => 'ficticio', vi.fn(async () => new Response(JSON.stringify({ pedido: { id_pedido: '12', estado: 'preparado' }, idempotente: false }), { status: 200 })) as typeof fetch);
+    await expect(servicio.entregar('12', { identidad_verificada: true, edad_verificada: true })).rejects.toMatchObject({ codigo: 'respuesta_invalida' });
+    const incidencia = new AdminOrdersService(() => 'ficticio', vi.fn(async () => new Response(JSON.stringify({ pedido: { id_pedido: '12', codigo: 'P', estado: 'preparado', modalidad_entrega: 'retiro', subtotal: '1.00', costo_entrega: '0.00', total: '1.00', fecha_pedido: '2026-12-17T15:00:00Z', pago: { metodo: 'efectivo', estado: 'pendiente', monto: '1.00' } }, idempotente: true }), { status: 200 })) as typeof fetch);
+    await expect(incidencia.registrarIncidencia('12', 'Prueba')).rejects.toMatchObject({ codigo: 'respuesta_invalida' });
+    for (const [estado, codigo] of [[422, 'entrega_no_verificada'], [409, 'pago_no_confirmado'], [503, 'conflicto_concurrencia']] as const) {
+      const conError = new AdminOrdersService(() => 'ficticio', vi.fn(async () => new Response(JSON.stringify({ error: codigo }), { status: estado, headers: estado === 503 ? { 'Retry-After': '1' } : {} })) as typeof fetch);
+      await expect(conError.entregar('12', { identidad_verificada: true, edad_verificada: true })).rejects.toEqual(new ErrorPedidosApi(estado, codigo, estado === 503 ? 1 : null));
+    }
+  });
 });

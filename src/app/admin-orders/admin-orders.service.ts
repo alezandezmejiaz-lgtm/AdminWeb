@@ -61,6 +61,22 @@ export interface PedidoCancelado {
 
 export interface ResultadoCancelacion { pedido: PedidoCancelado; idempotente: boolean; requiere_devolucion_manual: boolean }
 
+export interface PedidoGestionado {
+  id_pedido: string;
+  codigo: string;
+  estado: 'en_preparacion' | 'preparado' | 'entregado';
+  modalidad_entrega: 'retiro' | 'domicilio';
+  subtotal: string;
+  costo_entrega: string;
+  total: string;
+  observaciones: string | null;
+  fecha_pedido: string;
+  pago: { metodo: 'efectivo' | 'banca_movil'; estado: string; monto: string };
+}
+
+export interface ResultadoGestion { pedido: PedidoGestionado; idempotente: boolean }
+export interface DeclaracionEntrega { identidad_verificada: true; edad_verificada: true; receptor_coincide?: true; efectivo_recibido?: true }
+
 export class ErrorPedidosApi extends Error {
   constructor(readonly estado: number, readonly codigo: string, readonly reintentarEn: number | null = null) {
     super(codigo);
@@ -137,4 +153,30 @@ export class AdminOrdersService {
     }
     return respuesta;
   }
+
+  private async gestionar(id: string, ruta: 'preparacion' | 'listo' | 'entrega' | 'incidencia', estado: PedidoGestionado['estado'], cuerpo?: object): Promise<ResultadoGestion> {
+    const respuesta = await this.api<ResultadoGestion>(`/${encodeURIComponent(id)}/${ruta}`, 'POST', cuerpo);
+    if (respuesta?.pedido?.id_pedido !== id || respuesta.pedido.estado !== estado ||
+        typeof respuesta.pedido.codigo !== 'string' || !['retiro', 'domicilio'].includes(respuesta.pedido.modalidad_entrega) ||
+        typeof respuesta.pedido.subtotal !== 'string' || typeof respuesta.pedido.costo_entrega !== 'string' ||
+        typeof respuesta.pedido.total !== 'string' || typeof respuesta.pedido.fecha_pedido !== 'string' ||
+        !respuesta.pedido.pago || !['efectivo', 'banca_movil'].includes(respuesta.pedido.pago.metodo) ||
+        typeof respuesta.pedido.pago.estado !== 'string' || typeof respuesta.pedido.pago.monto !== 'string' ||
+        typeof respuesta.idempotente !== 'boolean' || (ruta === 'incidencia' && respuesta.idempotente)) {
+      throw new ErrorPedidosApi(503, 'respuesta_invalida');
+    }
+    return respuesta;
+  }
+
+  iniciarPreparacion(id: string): Promise<ResultadoGestion> { return this.gestionar(id, 'preparacion', 'en_preparacion'); }
+  marcarListo(id: string): Promise<ResultadoGestion> { return this.gestionar(id, 'listo', 'preparado'); }
+  entregar(id: string, declaracion: DeclaracionEntrega): Promise<ResultadoGestion> {
+    return this.gestionar(id, 'entrega', 'entregado', {
+      identidad_verificada: declaracion.identidad_verificada,
+      edad_verificada: declaracion.edad_verificada,
+      ...(declaracion.receptor_coincide === true ? { receptor_coincide: true } : {}),
+      ...(declaracion.efectivo_recibido === true ? { efectivo_recibido: true } : {}),
+    });
+  }
+  registrarIncidencia(id: string, motivo: string): Promise<ResultadoGestion> { return this.gestionar(id, 'incidencia', 'preparado', { motivo }); }
 }
