@@ -1,0 +1,67 @@
+<section class="configuracion" aria-labelledby="titulo-configuracion">
+  <header class="encabezado">
+    <p class="contexto">Administración / Configuración</p>
+    <h1 #titulo id="titulo-configuracion" tabindex="-1">Configuración del negocio</h1>
+    <p>Los cambios se aplican a operaciones futuras; la autorización y validación definitivas corresponden al Backend.</p>
+  </header>
+  @if (error()) { <p class="mensaje error" role="alert">{{ error() }}</p> }
+  @if (aviso()) { <p class="mensaje exito" role="status">{{ aviso() }}</p> }
+  @if (estado() === 'cargando') { <p role="status">Cargando configuración autorizada…</p> }
+  @if (estado() === 'error') { <button class="boton secundario" type="button" (click)="cargar()">Volver a consultar la configuración</button> }
+  @if (configuracion(); as actual) {
+    <div class="meta"><span>Última actualización: {{ fecha(actual.actualizada_en) }}</span><span>Datos bancarios: {{ actual.datos_bancarios === '[redactado]' ? 'configurado' : 'no configurado' }}</span></div>
+    <form class="formulario" (submit)="preparar($event, confirmacion)">
+      <fieldset class="tarjeta">
+        <legend>Información comercial</legend>
+        <div class="campos">
+          <label>Nombre comercial <input name="nombre_comercial" [value]="actual.nombre_comercial" maxlength="150" required [disabled]="ocupado()" /></label>
+          <label>Dirección <input name="direccion" [value]="actual.direccion ?? ''" maxlength="255" [disabled]="ocupado()" /></label>
+          <label>Teléfono <input name="telefono" type="tel" [value]="actual.telefono ?? ''" maxlength="20" [disabled]="ocupado()" aria-describedby="ayuda-telefono" /></label>
+        </div>
+        <p id="ayuda-telefono" class="ayuda">Teléfono: de 7 a 15 dígitos; se admiten espacios, guiones, paréntesis y + inicial. Deje dirección o teléfono vacíos para quitarlos.</p>
+      </fieldset>
+      <fieldset class="tarjeta">
+        <legend>Horarios de atención</legend>
+        <p class="ayuda">Zona: America/Guayaquil. Cada día cerrado queda fuera del horario. Use HH:MM; puede escribir 24:00 solo como cierre. Las restricciones legales se comprueban en el Backend.</p>
+        <div class="dias">
+          @for (item of dias; track item.dia) {
+            <div class="fila-dia" [attr.aria-label]="item.nombre">
+              <label class="marca-dia"><input type="checkbox" [attr.name]="'dia-' + item.dia" [checked]="abiertos().has(item.dia)" [disabled]="ocupado()" (change)="cambiarDia(item.dia, $event)" /> {{ item.nombre }} abierto</label>
+              <label>Abre <input [attr.name]="'abre-' + item.dia" type="text" inputmode="numeric" placeholder="HH:MM" maxlength="5" [value]="horario(item.dia)?.abre ?? ''" [required]="abiertos().has(item.dia)" [disabled]="!abiertos().has(item.dia) || ocupado()" /></label>
+              <label>Cierra <input [attr.name]="'cierra-' + item.dia" type="text" inputmode="numeric" placeholder="HH:MM o 24:00" maxlength="5" [value]="horario(item.dia)?.cierra ?? ''" [required]="abiertos().has(item.dia)" [disabled]="!abiertos().has(item.dia) || ocupado()" /></label>
+            </div>
+          }
+        </div>
+      </fieldset>
+      <div class="pareja">
+        <fieldset class="tarjeta">
+          <legend>Modalidades</legend>
+          <label class="casilla"><input type="checkbox" name="retiro" [checked]="actual.modalidades.retiro" [disabled]="ocupado()" /> Retiro en el local</label>
+          <label class="casilla"><input type="checkbox" name="domicilio" [checked]="actual.modalidades.domicilio !== false" [disabled]="ocupado()" /> Entrega a domicilio</label>
+          <p class="ayuda">La cobertura y las condiciones de entrega las verifica el Backend.</p>
+        </fieldset>
+        <fieldset class="tarjeta">
+          <legend>Métodos de pago</legend>
+          <label class="casilla"><input type="checkbox" name="efectivo" [checked]="actual.metodos_pago.efectivo" [disabled]="ocupado() || actual.metodos_pago.banca_movil" /> Efectivo</label>
+          <label class="casilla"><input type="checkbox" [checked]="actual.metodos_pago.banca_movil" disabled /> Banca móvil</label>
+          <p class="ayuda">La activación de banca móvil no está habilitada. La verificación de transferencias siempre es manual.</p>
+          @if (actual.metodos_pago.banca_movil) { <p class="ayuda" role="status">El servidor informa banca móvil activa; los métodos de pago no pueden editarse desde esta vista.</p> }
+        </fieldset>
+      </div>
+      <fieldset class="tarjeta">
+        <legend>Inventario</legend>
+        <label class="ancho-corto">Stock mínimo predeterminado <input name="stock_minimo_default" type="number" min="0" max="2147483647" step="1" [value]="actual.stock_minimo_default ?? ''" [disabled]="ocupado()" /></label>
+        <p class="ayuda">Deje el campo vacío para quitar el valor predeterminado. El inventario existente no se recalcula desde esta pantalla.</p>
+      </fieldset>
+      <div class="acciones"><button class="boton secundario" type="button" [disabled]="ocupado()" (click)="cargar()">Descartar y volver a consultar</button><button class="boton" type="submit" [disabled]="ocupado()">Revisar cambios</button></div>
+    </form>
+  }
+  <dialog #confirmacion aria-labelledby="titulo-confirmacion" (close)="pendientes.set(null)">
+    <h2 id="titulo-confirmacion">Confirmar actualización</h2>
+    <p>Se enviarán únicamente los campos modificados. El servidor verificará permisos y reglas antes de aplicar cualquier cambio.</p>
+    @if (pendientes(); as cambios) {
+      <p>Campos a actualizar: {{ camposCambiados(cambios) }}</p>
+      <div class="acciones"><button class="boton secundario" type="button" [disabled]="ocupado()" (click)="cancelar(confirmacion)">Volver a editar</button><button class="boton" type="button" [disabled]="ocupado()" (click)="guardar(confirmacion)">{{ ocupado() ? 'Guardando…' : 'Confirmar y guardar' }}</button></div>
+    }
+  </dialog>
+</section>
