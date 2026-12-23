@@ -89,6 +89,9 @@
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'usuarios' ? 'page' : null" (click)="ir('usuarios')">
           Usuarios y permisos
         </button>
+        <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'clientes' ? 'page' : null" (click)="ir('clientes')">
+          Clientes
+        </button>
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'configuracion' ? 'page' : null" (click)="ir('configuracion')">
           Configuración
         </button>
@@ -105,6 +108,9 @@
       }
 
       @switch (seccion()) {
+        @case ('clientes') {
+          <app-admin-clientes [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+        }
         @case ('configuracion') {
           <app-admin-configuracion [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
         }

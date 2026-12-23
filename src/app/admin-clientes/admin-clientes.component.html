@@ -1,0 +1,82 @@
+<section class="clientes" aria-labelledby="titulo-clientes">
+  <header class="cabecera"><p class="sobretitulo">Administración · Clientes</p><h1 id="titulo-clientes">Clientes</h1><p>Solo se muestran los datos que autoriza el Backend. Cliente corresponde al rol Usuario.</p></header>
+  @if (error()) { <p class="alerta error" role="alert">{{ error() }}</p> }
+  @if (aviso()) { <p class="alerta" role="status">{{ aviso() }}</p> }
+  @if (estadoLista() === 'cargando' || cargandoDetalle()) { <p role="status">Consultando clientes…</p> }
+  @if (cliente(); as actual) {
+    <section class="tarjeta" aria-labelledby="titulo-detalle">
+      <button type="button" class="enlace" [disabled]="ocupado()" (click)="volver()">← Volver a clientes</button>
+      <div class="fila-titulo"><div><p class="sobretitulo">Perfil · {{ actual.id_usuario }}</p><h2 #tituloDetalle id="titulo-detalle" tabindex="-1">{{ actual.nombre_completo }}</h2></div><span class="estado" [class.bloqueado]="actual.estado === 'bloqueado'">{{ actual.estado }}</span></div>
+      <dl class="datos">
+        <div><dt>Registrado</dt><dd>{{ fecha(actual.fecha_registro) }}</dd></div><div><dt>Actualizado</dt><dd>{{ fecha(actual.actualizado_en) }}</dd></div>
+        <div><dt>Pedidos registrados</dt><dd>{{ actual.numero_pedidos }}</dd></div><div><dt>Total de pedidos no cancelados</dt><dd>USD {{ actual.monto_total_pedidos }}</dd></div>
+        @if (actual.correo !== undefined) { <div><dt>Correo autorizado</dt><dd>{{ actual.correo }}</dd></div> }
+        @if (actual.telefono !== undefined) { <div><dt>Teléfono autorizado</dt><dd>{{ actual.telefono || 'No registrado' }}</dd></div> }
+      </dl>
+    </section>
+    <div class="columnas">
+      <section class="tarjeta" aria-labelledby="titulo-direcciones">
+        <h3 id="titulo-direcciones">Direcciones registradas</h3>
+        @if (actual.direcciones.length) {
+          <ul class="direcciones">@for (direccion of actual.direcciones; track direccion.id_direccion) {
+            <li><strong>{{ direccion.direccion }}</strong>@if (direccion.principal) { <span class="insignia">Principal</span> }@if (direccion.referencia) { <span>Referencia: {{ direccion.referencia }}</span> }@if (direccion.tiene_ubicacion === true || (direccion.latitud != null && direccion.longitud != null)) { <small>Ubicación registrada</small> }</li>
+          }</ul>
+        } @else { <p>No hay direcciones registradas.</p> }
+      </section>
+      <section class="tarjeta" aria-labelledby="titulo-recientes">
+        <h3 id="titulo-recientes">Pedidos recientes</h3>
+        @if (actual.pedidos_recientes.length) {
+          <ul class="recientes">@for (p of actual.pedidos_recientes; track p.id_pedido) {
+            <li><strong>{{ p.codigo }}</strong><span>{{ p.estado }} · {{ p.modalidad_entrega === 'retiro' ? 'Retiro' : 'Domicilio' }}</span><small>{{ fecha(p.fecha_pedido) }} · USD {{ p.total }}</small></li>
+          }</ul>
+        } @else { <p>No hay pedidos recientes.</p> }
+      </section>
+    </div>
+    <section class="tarjeta" aria-labelledby="titulo-editar">
+      <h3 id="titulo-editar">Editar datos autorizados</h3><p class="ayuda">Nombre y teléfono únicamente. El estado, rol, correo y permisos se gestionan por otros procedimientos autorizados.</p>
+      <form class="formulario-editar" (submit)="preparar($event, confirmacion)">
+        <label>Nombre completo <input name="nombre_completo" [value]="actual.nombre_completo" maxlength="150" required [disabled]="ocupado()" /></label>
+        <label>Teléfono @if (actual.telefono === undefined) { (valor actual no disponible) } <input name="telefono" type="tel" [value]="actual.telefono ?? ''" maxlength="20" [disabled]="ocupado()" /></label>
+        <button type="submit" class="boton" [disabled]="ocupado()">Revisar modificación</button>
+      </form>
+    </section>
+    <section class="tarjeta" aria-labelledby="titulo-historial">
+      <div class="fila-titulo"><h3 id="titulo-historial">Historial de pedidos</h3><button type="button" class="boton secundario" [disabled]="cargandoHistorial() || ocupado()" (click)="cargarHistorial()">Actualizar historial</button></div>
+      @if (cargandoHistorial()) { <p role="status">Consultando historial…</p> }
+      @if (historial(); as resultado) {
+        @if (resultado.pedidos.length) {
+          <div class="desborde"><table><caption class="visualmente-oculto">Pedidos de {{ actual.nombre_completo }}</caption><thead><tr><th scope="col">Pedido</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col">Modalidad</th><th scope="col">Total</th></tr></thead><tbody>
+            @for (p of resultado.pedidos; track p.id_pedido) { <tr><td>{{ p.codigo }}</td><td>{{ fecha(p.fecha_pedido) }}</td><td>{{ p.estado }}</td><td>{{ p.modalidad_entrega === 'retiro' ? 'Retiro' : 'Domicilio' }}</td><td>USD {{ p.total }}</td></tr> }
+          </tbody></table></div>
+        } @else { <p>No hay pedidos en esta página.</p> }
+        <nav class="paginas" aria-label="Paginación de historial de pedidos"><button type="button" class="boton secundario" [disabled]="resultado.pagina <= 1 || cargandoHistorial() || ocupado()" (click)="cambiarPaginaHistorial(resultado.pagina - 1)">Anterior</button><span>Página {{ resultado.pagina }} de {{ ultimaPaginaHistorial() }} · {{ resultado.total }} pedidos</span><button type="button" class="boton secundario" [disabled]="resultado.pagina >= ultimaPaginaHistorial() || cargandoHistorial() || ocupado()" (click)="cambiarPaginaHistorial(resultado.pagina + 1)">Siguiente</button></nav>
+      }
+    </section>
+  } @else {
+    <section class="tarjeta" aria-labelledby="titulo-lista">
+      <h2 #tituloLista id="titulo-lista" tabindex="-1">Clientes registrados</h2>
+      <form class="filtros" (submit)="filtrar($event)">
+        <label>Estado <select name="estado" [value]="filtroEstado()" [disabled]="ocupado() || estadoLista() === 'cargando'"><option value="">Todos</option><option value="activo">Activo</option><option value="inactivo">Inactivo</option><option value="bloqueado">Bloqueado</option></select></label>
+        <label>Buscar por nombre (correo solo con permiso adicional) <input name="q" type="search" maxlength="100" [value]="q()" [disabled]="ocupado() || estadoLista() === 'cargando'" /></label>
+        <button type="submit" class="boton" [disabled]="ocupado() || estadoLista() === 'cargando'">Aplicar filtros</button>
+      </form>
+      @if (pagina(); as resultado) {
+        @if (resultado.clientes.length) {
+          <div class="desborde"><table><caption class="visualmente-oculto">Clientes según permisos del Administrador</caption><thead><tr><th scope="col">Cliente</th><th scope="col">Estado</th><th scope="col">Pedidos</th><th scope="col">Contacto autorizado</th><th scope="col">Detalle</th></tr></thead><tbody>
+            @for (fila of resultado.clientes; track fila.id_usuario) {
+              <tr><td>{{ fila.nombre_completo }} <small>· {{ fila.id_usuario }}</small></td><td>{{ fila.estado }}</td><td>{{ fila.numero_pedidos }}</td><td>@if (fila.correo !== undefined) { <span>{{ fila.correo }}</span> } @if (fila.telefono !== undefined) { <span>{{ fila.telefono || 'Sin teléfono' }}</span> }</td><td><button type="button" class="enlace" [disabled]="ocupado()" (click)="abrir(fila.id_usuario)">Ver cliente {{ fila.id_usuario }}</button></td></tr>
+            }
+          </tbody></table></div>
+        } @else { <p>No hay clientes para estos filtros.</p> }
+        <nav class="paginas" aria-label="Paginación de clientes"><button type="button" class="boton secundario" [disabled]="resultado.pagina <= 1 || ocupado()" (click)="cambiarPagina(resultado.pagina - 1)">Anterior</button><span>Página {{ resultado.pagina }} de {{ ultimaPagina() }} · {{ resultado.total }} clientes</span><button type="button" class="boton secundario" [disabled]="resultado.pagina >= ultimaPagina() || ocupado()" (click)="cambiarPagina(resultado.pagina + 1)">Siguiente</button></nav>
+      } @else { @if (estadoLista() === 'error') { <button type="button" class="boton secundario" (click)="cargarLista()">Volver a consultar clientes</button> } }
+    </section>
+  }
+  <dialog #confirmacion aria-labelledby="titulo-confirmacion" (close)="pendientes.set(null)">
+    <h2 id="titulo-confirmacion">Confirmar modificación de cliente</h2>
+    @if (pendientes(); as cambios) {
+      <p>Se actualizarán solo los campos indicados: @if (cambios.nombre_completo !== undefined) { nombre completo } @if (cambios.telefono !== undefined) { teléfono }. El Backend comprueba el permiso y registra los cambios.</p>
+      <div class="acciones"><button type="button" class="boton secundario" [disabled]="ocupado()" (click)="cancelar(confirmacion)">Volver a editar</button><button type="button" class="boton" [disabled]="ocupado()" (click)="guardar(confirmacion)">{{ ocupado() ? 'Guardando…' : 'Confirmar y guardar' }}</button></div>
+    }
+  </dialog>
+</section>
