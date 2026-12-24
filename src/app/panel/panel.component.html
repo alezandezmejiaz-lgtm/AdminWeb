@@ -71,6 +71,7 @@
         <span>Administración</span>
       </div>
       <nav aria-label="Menú principal">
+        <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'dashboard' ? 'page' : null" (click)="ir('dashboard')">Dashboard</button>
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'catalogo' ? 'page' : null" (click)="ir('catalogo')">
           Catálogo
         </button>
@@ -92,6 +93,7 @@
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'clientes' ? 'page' : null" (click)="ir('clientes')">
           Clientes
         </button>
+        <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'reportes' ? 'page' : null" (click)="ir('reportes')">Reportes</button>
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'configuracion' ? 'page' : null" (click)="ir('configuracion')">
           Configuración
         </button>
@@ -108,6 +110,12 @@
       }
 
       @switch (seccion()) {
+        @case ('dashboard') {
+          <app-admin-dashboard [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" />
+        }
+        @case ('reportes') {
+          <app-admin-reportes [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" />
+        }
         @case ('clientes') {
           <app-admin-clientes [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
         }

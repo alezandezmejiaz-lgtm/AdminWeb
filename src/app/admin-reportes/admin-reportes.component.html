@@ -1,0 +1,47 @@
+<section class="reportes" aria-labelledby="titulo-reportes">
+  <header><h1 id="titulo-reportes">Reportes</h1><p>Consultas autorizadas de pedidos e inventario. Los filtros se aplican al consultar.</p></header>
+  <nav class="vistas" aria-label="Tipos de reportes">
+    <button type="button" [attr.aria-current]="seccion() === 'pedidos' ? 'page' : null" (click)="seleccionar('pedidos')">Pedidos por estado</button>
+    <button type="button" [attr.aria-current]="seccion() === 'inventario' ? 'page' : null" (click)="seleccionar('inventario')">Inventario actual</button>
+    <button type="button" [attr.aria-current]="seccion() === 'movimientos' ? 'page' : null" (click)="seleccionar('movimientos')">Movimientos</button>
+  </nav>
+  @if (seccion() === 'pedidos') {
+    <section aria-labelledby="titulo-estados"><h2 id="titulo-estados">Pedidos por estado actual</h2><p>Pedidos recibidos en el período, clasificados por su estado actual; cancelados por separado.</p>
+      <form class="filtros" (submit)="aplicarPeriodo($event)"><label>Desde (incluido)<input name="desde" type="date" [value]="periodo().desde" required /></label><label>Hasta (excluido)<input name="hasta" type="date" [value]="periodo().hasta" required /></label><button type="submit" [disabled]="estado() === 'cargando'">Aplicar período</button></form>
+      @if (pedidos(); as r) {
+        <p class="corte">Del {{ r.periodo.desde }} al {{ r.periodo.hasta }} (excluido) · {{ r.zona }} · {{ fecha(r.actualizado_en) }}</p>
+        <p><strong>Total recibido: {{ r.total }}</strong> (incluye cancelados)</p>
+        <div class="tarjeta"><table><caption>Distribución de pedidos por estado actual</caption><thead><tr><th scope="col">Estado</th><th scope="col">Pedidos</th><th scope="col">Proporción</th></tr></thead><tbody>
+          @for (fila of r.datos; track fila.estado) { <tr><th scope="row">{{ nombresEstado[fila.estado] }}</th><td>{{ fila.cantidad }}</td><td><div class="barra" aria-hidden="true"><span [style.width.%]="barra(fila.cantidad, r.total)"></span></div><span>{{ barra(fila.cantidad, r.total).toFixed(0) }} % de los pedidos</span></td></tr> }
+        </tbody></table></div>
+        @if (r.total === 0) { <p>No hay pedidos recibidos en el período.</p> }
+      }
+    </section>
+  }
+  @if (seccion() === 'inventario') {
+    <section aria-labelledby="titulo-inventario"><h2 id="titulo-inventario">Inventario actual</h2><p>Instantánea de existencias, no histórico del período.</p>
+      <form class="filtros" (submit)="aplicarInventario($event)"><label>Clasificación<select name="estado" [value]="inventarioFiltro().estado ?? ''"><option value="">Todas</option><option value="agotado">Agotado</option><option value="bajo_minimo">Bajo mínimo</option><option value="disponible">Disponible</option></select></label><label>ID de producto<input name="producto" type="text" inputmode="numeric" pattern="[1-9][0-9]*" [value]="inventarioFiltro().producto ?? ''" /></label><button type="submit" [disabled]="estado() === 'cargando'">Aplicar filtros</button></form>
+      @if (inventario(); as r) {
+        <p class="corte">Instantánea · {{ r.zona }} · {{ fecha(r.actualizado_en) }}</p>
+        @if (r.datos.length) { <div class="tarjeta desborde" role="region" aria-label="Tabla de inventario" tabindex="0"><table><caption>Inventario actual de productos</caption><thead><tr><th scope="col">Producto</th><th scope="col">Activo</th><th scope="col">Stock actual</th><th scope="col">Mínimo</th><th scope="col">Clasificación</th></tr></thead><tbody>@for (fila of r.datos; track fila.id_producto) { <tr><th scope="row">{{ fila.nombre }} · {{ fila.id_producto }}</th><td>{{ fila.activo ? 'Sí' : 'No' }}</td><td>{{ fila.stock_actual }}</td><td>{{ fila.stock_minimo }}</td><td>{{ nombresEstado[fila.estado] }}</td></tr> }</tbody></table></div> }
+        @else { <p>No hay productos para estos filtros.</p> }
+        <nav class="paginas" aria-label="Paginación de inventario"><button type="button" [disabled]="estado() === 'cargando' || r.paginacion.pagina <= 1" (click)="cambiarPagina(r.paginacion.pagina - 1)">Anterior</button><span>Página {{ r.paginacion.pagina }} de {{ paginaMaxima(r.paginacion.total, r.paginacion.limite) }} · {{ r.paginacion.total }} productos</span><button type="button" [disabled]="estado() === 'cargando' || r.paginacion.pagina >= paginaMaxima(r.paginacion.total, r.paginacion.limite)" (click)="cambiarPagina(r.paginacion.pagina + 1)">Siguiente</button></nav>
+      }
+    </section>
+  }
+  @if (seccion() === 'movimientos') {
+    <section aria-labelledby="titulo-movimientos"><h2 id="titulo-movimientos">Movimientos de inventario</h2><p>Los tipos venta y reversión describen cambios de stock; no representan ingresos ni ventas cobradas.</p>
+      <form class="filtros" (submit)="aplicarMovimientos($event)"><label>Desde (incluido)<input name="desde" type="date" [value]="movimientosFiltro().desde" required /></label><label>Hasta (excluido)<input name="hasta" type="date" [value]="movimientosFiltro().hasta" required /></label><label>ID de producto<input name="producto" type="text" inputmode="numeric" pattern="[1-9][0-9]*" [value]="movimientosFiltro().producto ?? ''" /></label><label>Tipo<select name="tipo" [value]="movimientosFiltro().tipo ?? ''"><option value="">Todos</option><option value="entrada">Entrada</option><option value="salida">Salida</option><option value="ajuste">Ajuste</option><option value="venta">Venta (stock)</option><option value="reversion">Reversión (stock)</option></select></label><button type="submit" [disabled]="estado() === 'cargando'">Aplicar filtros</button></form>
+      @if (movimientos(); as r) {
+        <p class="corte">Del {{ r.periodo.desde }} al {{ r.periodo.hasta }} (excluido) · {{ r.zona }} · {{ fecha(r.actualizado_en) }}</p>
+        @if (r.datos.length) { <div class="tarjeta desborde" role="region" aria-label="Tabla de movimientos" tabindex="0"><table><caption>Movimientos del período</caption><thead><tr><th scope="col">Movimiento</th><th scope="col">Fecha</th><th scope="col">Producto</th><th scope="col">Tipo</th><th scope="col">Variación</th><th scope="col">Referencia</th></tr></thead><tbody>@for (fila of r.datos; track fila.id_movimiento) { <tr><th scope="row">{{ fila.id_movimiento }}</th><td>{{ fecha(fila.fecha) }}</td><td>{{ fila.nombre }} · {{ fila.id_producto }}</td><td>{{ nombresTipo[fila.tipo] }}</td><td>{{ fila.cantidad_cambio > 0 ? '+' : '' }}{{ fila.cantidad_cambio }}</td><td>{{ fila.referencia_tipo ?? 'Sin referencia' }} @if (fila.referencia_id) { · {{ fila.referencia_id }} }</td></tr> }</tbody></table></div> }
+        @else { <p>No hay movimientos para estos filtros.</p> }
+        <nav class="paginas" aria-label="Paginación de movimientos"><button type="button" [disabled]="estado() === 'cargando' || r.paginacion.pagina <= 1" (click)="cambiarPagina(r.paginacion.pagina - 1)">Anterior</button><span>Página {{ r.paginacion.pagina }} de {{ paginaMaxima(r.paginacion.total, r.paginacion.limite) }} · {{ r.paginacion.total }} movimientos</span><button type="button" [disabled]="estado() === 'cargando' || r.paginacion.pagina >= paginaMaxima(r.paginacion.total, r.paginacion.limite)" (click)="cambiarPagina(r.paginacion.pagina + 1)">Siguiente</button></nav>
+      }
+    </section>
+  }
+  @if (error()) { <p role="alert" class="alerta">{{ error() }}</p> }
+  @if (estado() === 'cargando') { <p role="status">Consultando reporte…</p> }
+  @if (estado() === 'error') { <button type="button" (click)="cargar()">Volver a consultar</button> }
+  <p class="pendiente">Ventas, ingresos, productos más vendidos y exportaciones: próximamente según decisión del propietario.</p>
+</section>

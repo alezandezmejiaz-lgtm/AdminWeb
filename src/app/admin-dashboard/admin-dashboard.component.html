@@ -1,0 +1,31 @@
+<section class="dashboard" aria-labelledby="titulo-dashboard">
+  <header><h1 id="titulo-dashboard">Dashboard</h1><p>Indicadores del período seleccionado. Solo lectura, sujeto a permisos del Backend.</p></header>
+  <form class="filtros" (submit)="aplicar($event)">
+    <label>Desde (incluido)<input name="desde" type="date" [value]="periodo().desde" required /></label>
+    <label>Hasta (excluido)<input name="hasta" type="date" [value]="periodo().hasta" required /></label>
+    <button type="submit" [disabled]="estado() === 'cargando'">Aplicar período</button>
+    <button type="button" [disabled]="estado() === 'cargando'" (click)="cargar()">Actualizar indicadores</button>
+  </form>
+  @if (error()) { <p role="alert" class="alerta">{{ error() }}</p> }
+  @if (estado() === 'cargando') { <p role="status">Consultando indicadores…</p> }
+  @if (estado() === 'error') { <button type="button" (click)="cargar()">Volver a consultar</button> }
+  @if (datos(); as r) {
+    <p class="corte">Pedidos del {{ r.periodo.desde }} al {{ r.periodo.hasta }} (excluido) · {{ r.zona }} · Actualizado: {{ fecha(r.actualizado_en) }}</p>
+    <div class="indicadores">
+      <article><h2>Productos registrados</h2><strong>{{ r.productos_registrados }}</strong><p>Total actual</p></article>
+      <article><h2>Pedidos recibidos</h2><strong>{{ r.pedidos_recibidos }}</strong><p>Incluye cancelados · período</p></article>
+      <article><h2>Pedidos operativos</h2><strong>{{ r.pedidos_operativos }}</strong><p>Sin cancelados · período</p></article>
+      <article><h2>Pedidos pendientes</h2><strong>{{ r.pedidos_pendientes }}</strong><p>Total actual</p></article>
+      <article><h2>Existencias bajas</h2><strong>{{ r.existencias_bajas.bajo_minimo }}</strong><p>Productos bajo mínimo · actual</p></article>
+      <article><h2>Agotados</h2><strong>{{ r.existencias_bajas.agotados }}</strong><p>Productos sin existencias · actual</p></article>
+    </div>
+    <section class="tarjeta" aria-labelledby="recientes"><h2 id="recientes">Pedidos recientes</h2><p>Últimos pedidos registrados; no están limitados por el período seleccionado.</p>
+      @if (r.pedidos_recientes.length) {
+        <div class="desborde" role="region" aria-label="Tabla de pedidos recientes" tabindex="0"><table><caption>Últimos pedidos registrados</caption><thead><tr><th scope="col">Pedido</th><th scope="col">Estado</th><th scope="col">Fecha</th><th scope="col">Total</th></tr></thead><tbody>
+          @for (p of r.pedidos_recientes; track p.id_pedido) { <tr><th scope="row">{{ p.codigo }}</th><td>{{ etiquetas[p.estado] }}</td><td>{{ fecha(p.fecha_pedido) }}</td><td>USD {{ p.total }}</td></tr> }
+        </tbody></table></div>
+      } @else { <p>No hay pedidos recientes.</p> }
+    </section>
+  }
+  <p class="pendiente">Indicadores de ventas e ingresos: próximamente según decisión del propietario.</p>
+</section>

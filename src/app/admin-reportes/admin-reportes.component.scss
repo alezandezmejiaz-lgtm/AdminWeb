@@ -1,0 +1,26 @@
+:host { display: block; }
+.reportes { max-width: 1100px; }
+header { margin-bottom: 1.5rem; }
+h1 { margin: 0 0 .25rem; font-size: 1.9rem; }
+h2 { font-size: 1.25rem; margin: 1rem 0 .2rem; }
+header p, section > p, .corte, .pendiente { color: var(--texto-secundario); }
+.vistas, .filtros, .paginas { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
+.vistas { border-bottom: 1px solid var(--borde); margin-bottom: 1.25rem; padding-bottom: .6rem; }
+.vistas button { background: #fff; color: var(--primario); }
+.vistas button[aria-current='page'] { background: var(--primario); color: #fff; }
+.filtros, .tarjeta { padding: 1rem; margin: 1rem 0; background: #fff; border: 1px solid var(--borde); border-radius: 12px; }
+label { display: grid; gap: .3rem; font-weight: 600; }
+input, select { min-height: 44px; min-width: 145px; max-width: 100%; padding: .5rem; font: inherit; border: 1px solid #8794a6; border-radius: 8px; background: #fff; color: var(--texto); }
+button { min-height: 44px; padding: .5rem .8rem; font: inherit; font-weight: 600; background: var(--primario); color: #fff; border: 1px solid var(--primario); border-radius: 8px; cursor: pointer; }
+button:disabled { opacity: .55; cursor: wait; }
+:is(button, input, select):focus-visible, .desborde:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+.alerta { padding: .8rem; color: #9c1920; background: #fdebec; border: 1px solid #c62828; border-radius: 8px; }
+.desborde { overflow-x: auto; }
+table { width: 100%; min-width: 570px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+caption { text-align: left; font-weight: 600; }
+th, td { padding: .7rem; text-align: left; border-bottom: 1px solid var(--borde); }
+.barra { display: inline-block; width: min(130px, 35%); height: .55rem; margin-right: .6rem; background: var(--borde); border-radius: 2px; vertical-align: middle; }
+.barra span { display: block; height: 100%; background: var(--primario); border-radius: 2px; }
+tr:last-child .barra span { background: var(--rojo); }
+.paginas { margin: 1rem 0; }
+.pendiente { margin-top: 2rem; }

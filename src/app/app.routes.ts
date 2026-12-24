@@ -7,5 +7,7 @@ export const routes: Routes = [
   { path: 'inventario', component: PanelComponent },
   { path: 'configuracion', component: PanelComponent },
   { path: 'clientes', component: PanelComponent },
+  { path: 'dashboard', component: PanelComponent },
+  { path: 'reportes', component: PanelComponent },
   { path: '**', redirectTo: '' },
 ];
