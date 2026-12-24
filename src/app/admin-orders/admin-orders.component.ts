@@ -181,9 +181,14 @@ export class AdminOrdersComponent implements OnInit {
     void this.cargarLista();
   }
 
+  puedeConfirmar(p: PedidoDetalle): boolean {
+    return p.estado === 'pendiente' && p.modalidad_entrega === 'retiro' &&
+      ((p.pago.metodo === 'efectivo' && p.pago.estado === 'pendiente') || (p.pago.metodo === 'banca_movil' && p.pago.estado === 'confirmado'));
+  }
+
   solicitarConfirmacion(dialogo: HTMLDialogElement, origen: HTMLButtonElement): void {
     const p = this.pedido();
-    if (this.ocupado() || !p || p.estado !== 'pendiente' || p.modalidad_entrega !== 'retiro' || p.pago.metodo !== 'efectivo' || p.pago.estado !== 'pendiente') return;
+    if (this.ocupado() || !p || !this.puedeConfirmar(p)) return;
     this.botonOrigen = origen;
     dialogo.showModal();
   }
@@ -300,7 +305,7 @@ export class AdminOrdersComponent implements OnInit {
   async confirmar(dialogo: HTMLDialogElement): Promise<void> {
     const p = this.pedido();
     dialogo.close();
-    if (!p || this.ocupado() || p.estado !== 'pendiente' || p.modalidad_entrega !== 'retiro' || p.pago.metodo !== 'efectivo' || p.pago.estado !== 'pendiente') return;
+    if (!p || this.ocupado() || !this.puedeConfirmar(p)) return;
     this.ocupado.set(true);
     this.confirmando.emit(true);
     this.error.set('');
@@ -313,7 +318,9 @@ export class AdminOrdersComponent implements OnInit {
           nombre: p.detalles.find(anterior => anterior.id_producto === linea.id_producto)?.nombre ?? 'Nombre no disponible',
         })),
       });
-      this.aviso.set(resultado.idempotente ? 'El Backend indicó que este pedido ya estaba confirmado. No se descontó stock otra vez.' : 'Pedido confirmado por el Backend. El efectivo sigue pendiente; se cobra en la entrega.');
+      this.aviso.set(resultado.idempotente ? 'El Backend indicó que este pedido ya estaba confirmado. No se descontó stock otra vez.'
+        : p.pago.metodo === 'efectivo' ? 'Pedido confirmado por el Backend. El efectivo sigue pendiente; se cobra en la entrega.'
+        : 'Pedido confirmado por el Backend. El pago por banca móvil ya estaba confirmado.');
       queueMicrotask(() => this.tituloDetalle()?.nativeElement.focus());
     } catch (error) {
       this.fallo(error);

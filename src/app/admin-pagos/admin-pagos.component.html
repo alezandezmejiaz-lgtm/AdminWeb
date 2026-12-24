@@ -1,0 +1,128 @@
+<section class="pagos" aria-labelledby="titulo-pagos">
+  <header class="encabezado">
+    <p class="contexto">Administración / Pagos</p>
+    <h1 id="titulo-pagos">Pagos por verificar</h1>
+    <p>Comprobantes de banca móvil pendientes de decisión administrativa. La verificación es manual; una imagen o los últimos dígitos de la cuenta no bastan.</p>
+  </header>
+  @if (error()) { <p class="alerta error" role="alert">{{ error() }}</p> }
+  @if (aviso()) { <p class="alerta exito" role="status">{{ aviso() }}</p> }
+
+  @if (detalle(); as actual) {
+    <button class="enlace" type="button" [disabled]="ocupado()" (click)="volver()">← Volver a la bandeja</button>
+    <div class="detalle-cabecera tarjeta">
+      <div>
+        <p class="contexto">Pago {{ actual.id_pago }} · Pedido {{ actual.pedido.codigo }}</p>
+        <h2 #tituloDetalle tabindex="-1">Detalle de verificación</h2>
+        <p>Registrado el {{ fecha(actual.fecha_registro_pago) }}</p>
+      </div>
+      <div class="alineado-derecha">
+        <span class="estado" [class.verificacion]="actual.estado === 'en_verificacion'" [class.confirmado]="actual.estado === 'confirmado'" [class.rechazado]="actual.estado === 'rechazado'">{{ actual.estado }}</span>
+        <strong>USD {{ actual.monto }}</strong>
+      </div>
+    </div>
+    @if (actual.posible_duplicado) {
+      <p class="alerta advertencia" role="alert">Posible duplicado: existe otro pago de banca móvil con la misma referencia. Verifique con cuidado antes de aprobar.</p>
+    }
+    <div class="columnas">
+      <section class="tarjeta" aria-label="Pedido y pago">
+        <h3>Pedido y pago</h3>
+        <dl class="datos">
+          <div><dt>Pedido</dt><dd>{{ actual.pedido.codigo }} · {{ actual.pedido.estado }}</dd></div>
+          <div><dt>Cliente</dt><dd>{{ actual.pedido.nombre_cliente !== undefined ? (actual.pedido.nombre_cliente || 'No registrado') : 'No autorizado para ver el nombre' }}</dd></div>
+          <div><dt>Modalidad</dt><dd>{{ actual.pedido.modalidad_entrega === 'retiro' ? 'Retiro en el local' : 'Domicilio' }}</dd></div>
+          <div><dt>Total del pedido</dt><dd>USD {{ actual.pedido.total }}</dd></div>
+          <div><dt>Fecha del pedido</dt><dd>{{ fecha(actual.pedido.fecha_pedido) }}</dd></div>
+          <div><dt>Importe recibido</dt><dd><strong>USD {{ actual.monto }}</strong></dd></div>
+          <div><dt>Referencia</dt><dd>{{ actual.referencia || 'No registrada' }}</dd></div>
+          <div><dt>Fecha de pago declarada</dt><dd>{{ fecha(actual.fecha_pago) }}</dd></div>
+        </dl>
+        <h3>Cuenta receptora autorizada</h3>
+        @if (actual.cuenta_receptora; as cuenta) {
+          <dl class="datos">
+            <div><dt>Banco</dt><dd>{{ cuenta.banco }}</dd></div>
+            <div><dt>Titular</dt><dd>{{ cuenta.titular }}</dd></div>
+            @if (cuenta.tipo_cuenta) { <div><dt>Tipo de cuenta</dt><dd>{{ cuenta.tipo_cuenta }}</dd></div> }
+            <div><dt>Número de cuenta</dt><dd>{{ cuenta.numero_cuenta }}</dd></div>
+          </dl>
+        } @else {
+          <p class="nota">El Backend no pudo entregar la cuenta receptora configurada. No apruebe sin confirmar la cuenta de destino por otro medio autorizado.</p>
+        }
+      </section>
+      <section class="tarjeta" aria-label="Comprobante y verificación">
+        <h3>Comprobante original</h3>
+        @if (comprobanteEstado() === 'cargando') { <p role="status">Cargando comprobante…</p> }
+        @if (comprobanteEstado() === 'error') { <p class="alerta error" role="alert">No se pudo cargar el comprobante. Actualice el detalle antes de decidir.</p> }
+        @if (comprobanteEstado() === 'listo') {
+          @if (comprobanteTipo().startsWith('image/')) {
+            <button #origenComprobante type="button" class="miniatura" (click)="abrirComprobante(dialogoComprobante, origenComprobante)">
+              <img [src]="comprobanteUrl()" alt="Comprobante de pago, ampliable" />
+            </button>
+          } @else {
+            <button #origenComprobantePdf type="button" class="boton secundario" (click)="abrirComprobante(dialogoComprobante, origenComprobantePdf)">Ver comprobante (PDF)</button>
+          }
+          <p class="nota">No se guarda el comprobante ni la cuenta en este navegador; se consulta de nuevo en cada visita.</p>
+        }
+        <h3 id="titulo-verificacion">Lista de comprobación obligatoria</h3>
+        <fieldset class="verificaciones" [disabled]="actual.estado !== 'en_verificacion' || ocupado()">
+          <legend class="visualmente-oculto">Lista de comprobación obligatoria</legend>
+          @for (clave of claves; track clave) {
+            <label class="casilla"><input type="checkbox" [checked]="verificaciones()[clave]" (change)="marcar(clave, $any($event.target).checked)" /> {{ etiquetasVerificacion[clave] }}</label>
+          }
+        </fieldset>
+        <p class="nota">La imagen del comprobante o los últimos cuatro dígitos de la cuenta no bastan para aprobar el pago.</p>
+        @if (actual.estado === 'en_verificacion') {
+          <div class="acciones">
+            <button #origenAprobar class="boton confirmar" type="button" [disabled]="ocupado() || !todasVerificadas()" (click)="solicitarAprobacion(dialogoAprobar, origenAprobar)">Aprobar pago</button>
+            <button #origenRechazar class="boton cancelar" type="button" [disabled]="ocupado()" (click)="solicitarRechazo(dialogoRechazar, origenRechazar)">Rechazar pago</button>
+          </div>
+        } @else {
+          <p class="nota" role="status">Este pago ya no está en verificación; la decisión fue registrada por el Backend.</p>
+        }
+      </section>
+    </div>
+  } @else if (estadoDetalle() === 'cargando') {
+    <p class="tarjeta" role="status">Cargando detalle del pago…</p>
+  } @else if (estadoDetalle() === 'error') {
+    <button class="boton" type="button" (click)="volver()">Volver a la bandeja</button>
+  } @else {
+    @if (estadoLista() === 'listo') {
+      @if (pagina(); as resultados) {
+        <div class="tarjeta">
+          <h2 #tituloLista id="titulo-bandeja" tabindex="-1">Bandeja <small>{{ resultados.paginacion.total }} pagos por verificar</small></h2>
+          @if (resultados.datos.length) {
+            <div class="desborde" role="region" aria-label="Pagos por verificar" tabindex="0"><table><thead><tr><th scope="col">Pedido</th><th scope="col">Cliente</th><th scope="col">Fecha del pedido</th><th scope="col">Monto</th><th scope="col">Registrado</th><th scope="col">Detalle</th></tr></thead>
+              <tbody>@for (fila of resultados.datos; track fila.id_pago) {
+                <tr><th scope="row">{{ fila.codigo }}</th><td>{{ fila.nombre_cliente !== undefined ? (fila.nombre_cliente || 'No registrado') : 'No autorizado' }}</td><td>{{ fecha(fila.fecha_pedido) }}</td><td>USD {{ fila.monto }}</td><td>{{ fecha(fila.fecha_registro_pago) }}</td><td><button class="enlace" type="button" (click)="abrir(fila.id_pago)">Ver pago {{ fila.id_pago }}</button></td></tr>
+              }</tbody></table></div>
+          } @else { <p role="status">No hay pagos por verificar en esta página.</p> }
+          <nav class="paginacion" aria-label="Páginas de pagos por verificar"><button type="button" [disabled]="numeroPagina() <= 1" (click)="cambiarPagina(numeroPagina() - 1)">Anterior</button><span>Página {{ numeroPagina() }} de {{ ultimaPagina() }}</span><button type="button" [disabled]="numeroPagina() >= ultimaPagina()" (click)="cambiarPagina(numeroPagina() + 1)">Siguiente</button></nav>
+        </div>
+      }
+    } @else if (estadoLista() === 'cargando') { <p class="tarjeta" role="status">Cargando pagos por verificar…</p>
+    } @else if (estadoLista() === 'error') { <button class="boton" type="button" (click)="cargarLista()">Reintentar consulta</button> }
+  }
+</section>
+<dialog #dialogoComprobante aria-labelledby="titulo-ampliado" (close)="devolverFoco()">
+  <h2 id="titulo-ampliado">Comprobante de pago</h2>
+  @if (comprobanteTipo().startsWith('image/')) {
+    <img class="ampliado" [src]="comprobanteUrl()" alt="Comprobante de pago ampliado" />
+  } @else {
+    <a class="boton secundario" [href]="comprobanteUrl()" target="_blank" rel="noopener">Abrir comprobante en una pestaña nueva</a>
+  }
+  <p class="nota">No introduzca ni conserve copias del comprobante fuera de este panel autorizado.</p>
+  <div class="acciones"><button class="boton secundario" type="button" (click)="dialogoComprobante.close()">Cerrar</button></div>
+</dialog>
+<dialog #dialogoAprobar aria-labelledby="titulo-aprobar" (close)="decisionPendiente.set(null); devolverFoco()">
+  <h2 id="titulo-aprobar">¿Aprobar este pago?</h2>
+  <p>Confirma que marcó las cuatro comprobaciones obligatorias. El Backend registrará la decisión y no podrá deshacerse desde esta vista.</p>
+  <div class="acciones"><button class="boton secundario" type="button" (click)="dialogoAprobar.close()">Volver sin aprobar</button><button class="boton confirmar" type="button" [disabled]="ocupado()" (click)="aprobar(dialogoAprobar)">Sí, aprobar pago</button></div>
+</dialog>
+<dialog #dialogoRechazar aria-labelledby="titulo-rechazar" (close)="cerrarDecision(dialogoRechazar); devolverFoco()">
+  <h2 id="titulo-rechazar">¿Rechazar este pago?</h2>
+  <p>El pedido no se cancela automáticamente al rechazar el pago.</p>
+  @if (errorDecision()) { <p class="alerta error" role="alert">{{ errorDecision() }}</p> }
+  <form (submit)="rechazar($event, dialogoRechazar)">
+    <label for="motivo-rechazo">Motivo del rechazo <input id="motivo-rechazo" name="motivo" maxlength="255" required /></label>
+    <div class="acciones"><button type="button" class="boton secundario" [disabled]="ocupado()" (click)="dialogoRechazar.close()">Volver sin rechazar</button><button type="submit" class="boton cancelar" [disabled]="ocupado()">Rechazar pago</button></div>
+  </form>
+</dialog>

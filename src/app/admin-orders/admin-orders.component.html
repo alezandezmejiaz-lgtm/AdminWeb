@@ -47,8 +47,11 @@
         @if (actual.pago.metodo === 'efectivo' && actual.pago.estado === 'pendiente') {
           <p class="nota">Se cobra en la entrega. Confirmar el pedido no confirma ni cobra el pago.</p>
         }
+        @if (actual.pago.metodo === 'banca_movil' && actual.pago.estado !== 'confirmado' && actual.estado === 'pendiente') {
+          <p class="nota">El pago por banca móvil debe aprobarse en «Pagos por verificar» antes de poder confirmar este pedido.</p>
+        }
         <p class="nota">Al confirmar inicialmente, el Backend verifica horario, existencias, pago y edad. Solo el Backend descuenta stock una vez.</p>
-        @if (actual.estado === 'pendiente' && actual.modalidad_entrega === 'retiro' && actual.pago.metodo === 'efectivo' && actual.pago.estado === 'pendiente') {
+        @if (puedeConfirmar(actual)) {
           <button #origen class="boton confirmar" type="button" [disabled]="ocupado()" (click)="solicitarConfirmacion(dialogo, origen)">Confirmar pedido</button>
         } @else {
           <p class="nota" role="status">La confirmación no está disponible para el estado, modalidad o pago actual.</p>

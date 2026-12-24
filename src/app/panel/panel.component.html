@@ -87,6 +87,7 @@
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'pedidos' ? 'page' : null" (click)="ir('pedidos')">
           Pedidos
         </button>
+        <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'pagos' ? 'page' : null" (click)="ir('pagos')">Pagos por verificar</button>
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'usuarios' ? 'page' : null" (click)="ir('usuarios')">
           Usuarios y permisos
         </button>
@@ -115,6 +116,9 @@
         }
         @case ('reportes') {
           <app-admin-reportes [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" />
+        }
+        @case ('pagos') {
+          <app-admin-pagos [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
         }
         @case ('clientes') {
           <app-admin-clientes [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />

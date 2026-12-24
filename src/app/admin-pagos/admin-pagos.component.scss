@@ -1,0 +1,52 @@
+:host { display: block; }
+.pagos { max-width: 1100px; }
+.encabezado { margin-bottom: 1.5rem; }
+.encabezado h1 { margin: .25rem 0; font-size: 1.9rem; }
+.encabezado p { margin: .25rem 0; color: var(--texto-secundario); }
+.contexto { color: var(--primario) !important; font-size: .8rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.tarjeta { margin: 0 0 1rem; padding: 1.25rem; border: 1px solid var(--borde); border-radius: 12px; background: #fff; }
+.detalle-cabecera, .columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.detalle-cabecera { align-items: center; }
+.detalle-cabecera h2, h3 { margin: .25rem 0; }
+.detalle-cabecera p { color: var(--texto-secundario); }
+.alineado-derecha { display: grid; gap: .6rem; justify-items: end; }
+.boton, .enlace, .paginacion button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .6rem 1rem; border: 1px solid var(--primario); border-radius: 8px; background: var(--primario); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.enlace, .boton.secundario, .paginacion button { background: #fff; color: var(--primario); }
+.enlace { margin: .4rem 0; }
+.boton.confirmar { border-color: #2e7d32; background: #2e7d32; }
+.boton.cancelar { border-color: #c62828; background: #c62828; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+:is(button, input, [tabindex="0"]):focus-visible { outline: 3px solid var(--primario); outline-offset: 3px; }
+.estado { display: inline-block; padding: .3rem .65rem; border-radius: 999px; background: #eef1f5; color: var(--texto-secundario); font-weight: 700; white-space: nowrap; text-transform: capitalize; }
+.estado.verificacion { color: #925700; background: #fff4d6; }
+.estado.confirmado { color: #2e7d32; background: #e8f5e9; }
+.estado.rechazado { color: #c62828; background: #fdebec; }
+.datos { margin: .75rem 0 1rem; }
+.datos div { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--borde); }
+.datos dt { color: var(--texto-secundario); }
+.datos dd { margin: 0; text-align: right; }
+.nota { padding: .75rem; border-left: 3px solid var(--primario); background: #e3edf8; }
+.desborde { max-width: 100%; overflow-x: auto; }
+table { width: 100%; min-width: 560px; border-collapse: collapse; text-align: left; }
+th, td { padding: .8rem .65rem; border-bottom: 1px solid var(--borde); }
+thead { background: var(--fondo); }
+.paginacion { justify-content: flex-end; margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.alerta { padding: .9rem; margin-bottom: 1rem; border-radius: 8px; }
+.alerta.error { color: #a41c1c; background: #fdebec; border-left: 4px solid #c62828; }
+.alerta.exito { color: #206326; background: #e8f5e9; border-left: 4px solid #2e7d32; }
+.alerta.advertencia { color: #754100; background: #fff4d6; border-left: 4px solid #c07015; }
+.verificaciones { display: grid; gap: .75rem; margin: 0 0 1rem; padding: 0; border: 0; }
+.verificaciones:disabled { opacity: .7; }
+.casilla { display: flex; align-items: flex-start; gap: .65rem; font-weight: 600; }
+.casilla input { min-width: 22px; min-height: 22px; width: 22px; flex: none; accent-color: var(--primario); }
+.miniatura { padding: 0; border: 1px solid var(--borde); border-radius: 8px; background: var(--fondo); cursor: zoom-in; overflow: hidden; }
+.miniatura img { display: block; max-width: 100%; max-height: 220px; }
+.acciones { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: flex-end; }
+.visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+dialog { width: min(34rem, calc(100% - 2rem)); max-width: none; margin: auto; padding: 1.5rem; border: 1px solid var(--borde); border-radius: 12px; color: var(--texto); }
+dialog::backdrop { background: rgb(23 40 61 / .65); }
+dialog form { display: grid; gap: 1rem; }
+label { display: grid; gap: .35rem; font-weight: 600; }
+input { min-height: 44px; padding: .55rem .75rem; border: 1px solid #8794a6; border-radius: 8px; background: #fff; color: var(--texto); font: inherit; }
+.ampliado { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; }
+@media (max-width: 850px) { .detalle-cabecera, .columnas { grid-template-columns: 1fr; } .alineado-derecha { justify-items: start; } }
