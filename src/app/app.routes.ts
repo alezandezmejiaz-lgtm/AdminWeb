@@ -10,5 +10,6 @@ export const routes: Routes = [
   { path: 'dashboard', component: PanelComponent },
   { path: 'reportes', component: PanelComponent },
   { path: 'pagos', component: PanelComponent },
+  { path: 'notificaciones', component: PanelComponent },
   { path: '**', redirectTo: '' },
 ];

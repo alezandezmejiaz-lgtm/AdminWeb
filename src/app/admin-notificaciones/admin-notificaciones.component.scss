@@ -1,0 +1,27 @@
+:host { display: block; }
+.notificaciones { max-width: 1100px; }
+.encabezado { margin-bottom: 1.5rem; }
+.encabezado h1 { margin: .25rem 0; font-size: 1.9rem; }
+.encabezado p { margin: .25rem 0; color: var(--texto-secundario); }
+.contexto { color: var(--primario) !important; font-size: .8rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.tarjeta { margin: 0 0 1rem; padding: 1.25rem; border: 1px solid var(--borde); border-radius: 12px; background: #fff; }
+.filtros { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.segmentado { display: flex; border: 1px solid var(--primario); border-radius: 8px; overflow: hidden; }
+.segmentado button { min-height: 44px; padding: .55rem 1rem; border: 0; background: #fff; color: var(--primario); font: inherit; font-weight: 600; cursor: pointer; }
+.segmentado button[aria-current='true'] { background: var(--primario); color: #fff; }
+.boton, .enlace, .paginacion button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .6rem 1rem; border: 1px solid var(--primario); border-radius: 8px; background: var(--primario); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.enlace, .boton.secundario, .paginacion button { background: #fff; color: var(--primario); }
+.enlace { margin: 0; padding: .4rem .6rem; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+:is(button, [tabindex="0"]):focus-visible { outline: 3px solid var(--primario); outline-offset: 3px; }
+.estado { display: inline-block; padding: .3rem .65rem; border-radius: 999px; background: #e8f5e9; color: #2e7d32; font-weight: 700; white-space: nowrap; }
+.estado.no-leida { color: #925700; background: #fff4d6; }
+.desborde { max-width: 100%; overflow-x: auto; }
+table { width: 100%; min-width: 560px; border-collapse: collapse; text-align: left; }
+th, td { padding: .8rem .65rem; border-bottom: 1px solid var(--borde); vertical-align: top; }
+thead { background: var(--fondo); }
+.paginacion { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; justify-content: flex-end; margin-top: 1rem; }
+.alerta { padding: .9rem; margin-bottom: 1rem; border-radius: 8px; }
+.alerta.error { color: #a41c1c; background: #fdebec; border-left: 4px solid #c62828; }
+.alerta.exito { color: #206326; background: #e8f5e9; border-left: 4px solid #2e7d32; }
+@media (max-width: 700px) { .filtros { flex-direction: column; align-items: stretch; } }

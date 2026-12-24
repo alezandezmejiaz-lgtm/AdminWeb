@@ -1,0 +1,36 @@
+<section class="notificaciones" aria-labelledby="titulo-notificaciones">
+  <header class="encabezado">
+    <p class="contexto">Administración / Notificaciones</p>
+    <h1 id="titulo-notificaciones">Notificaciones</h1>
+    <p>Avisos propios de esta cuenta. La bandeja se registra aunque el envío push no esté disponible.</p>
+  </header>
+  @if (error()) { <p class="alerta error" role="alert">{{ error() }}</p> }
+  @if (aviso()) { <p class="alerta exito" role="status">{{ aviso() }}</p> }
+
+  @if (estadoLista() === 'listo') {
+    <div class="tarjeta filtros">
+      <div class="segmentado" role="group" aria-label="Filtrar notificaciones">
+        <button type="button" [disabled]="ocupado()" [attr.aria-current]="filtro() === 'todas' ? 'true' : null" (click)="filtrar('todas')">Todas</button>
+        <button type="button" [disabled]="ocupado()" [attr.aria-current]="filtro() === 'no_leidas' ? 'true' : null" (click)="filtrar('no_leidas')">No leídas</button>
+      </div>
+      <button class="boton secundario" type="button" [disabled]="ocupado() || !(pagina()?.no_leidas)" (click)="marcarTodas()">Marcar todas como leídas</button>
+      <button class="boton secundario" type="button" [disabled]="ocupado()" (click)="cargarLista()">Actualizar</button>
+    </div>
+    @if (pagina(); as resultados) {
+      <div class="tarjeta">
+        <h2>Bandeja <small>{{ resultados.paginacion.total }} notificaciones · {{ resultados.no_leidas }} sin leer</small></h2>
+        @if (resultados.datos.length) {
+          <div class="desborde" role="region" aria-label="Listado de notificaciones" tabindex="0"><table><thead><tr><th scope="col">Aviso</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col">Acción</th></tr></thead>
+            <tbody>@for (item of resultados.datos; track item.id_notificacion) {
+              <tr><th scope="row"><strong>{{ item.titulo }}</strong><br />{{ item.mensaje }}</th><td>{{ fecha(item.fecha) }}</td><td><span class="estado" [class.no-leida]="!item.leida">{{ item.leida ? 'Leída' : 'No leída' }}</span></td><td>@if (!item.leida) { <button class="enlace" type="button" [disabled]="ocupado()" (click)="marcarLeida(item.id_notificacion)">Marcar como leída</button> }</td></tr>
+            }</tbody></table></div>
+        } @else { <p role="status">No hay notificaciones para este filtro.</p> }
+        <nav class="paginacion" aria-label="Páginas de notificaciones"><button type="button" [disabled]="numeroPagina() <= 1 || ocupado()" (click)="cambiarPagina(numeroPagina() - 1)">Anterior</button><span>Página {{ numeroPagina() }} de {{ ultimaPagina() }}</span><button type="button" [disabled]="numeroPagina() >= ultimaPagina() || ocupado()" (click)="cambiarPagina(numeroPagina() + 1)">Siguiente</button></nav>
+      </div>
+    }
+  } @else if (estadoLista() === 'cargando') {
+    <p class="tarjeta" role="status">Cargando notificaciones…</p>
+  } @else if (estadoLista() === 'error') {
+    <button class="boton" type="button" (click)="cargarLista()">Reintentar consulta</button>
+  }
+</section>

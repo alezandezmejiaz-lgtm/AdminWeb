@@ -13,6 +13,7 @@ import { AdminClientesComponent } from '../admin-clientes/admin-clientes.compone
 import { AdminDashboardComponent } from '../admin-dashboard/admin-dashboard.component';
 import { AdminReportesComponent } from '../admin-reportes/admin-reportes.component';
 import { AdminPagosComponent } from '../admin-pagos/admin-pagos.component';
+import { AdminNotificacionesComponent } from '../admin-notificaciones/admin-notificaciones.component';
 import { RestablecimientoService, mensajeRestablecimiento } from './restablecimiento.service';
 
 interface Categoria {
@@ -72,7 +73,7 @@ class ErrorApi extends Error {
 
 @Component({
   selector: 'app-panel',
-  imports: [AdminCatalogComponent, AdminOrdersComponent, AdminUsuariosComponent, AdminInventarioComponent, AdminConfiguracionComponent, AdminClientesComponent, AdminDashboardComponent, AdminReportesComponent, AdminPagosComponent],
+  imports: [AdminCatalogComponent, AdminOrdersComponent, AdminUsuariosComponent, AdminInventarioComponent, AdminConfiguracionComponent, AdminClientesComponent, AdminDashboardComponent, AdminReportesComponent, AdminPagosComponent, AdminNotificacionesComponent],
   templateUrl: './panel.component.html',
   styleUrls: ['./panel.component.scss', './acceso.scss'],
 })
@@ -83,8 +84,10 @@ export class PanelComponent {
   readonly intro = signal(typeof window !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   private readonly finIntro = setTimeout(() => this.intro.set(false), 3000);
   readonly autenticado = signal(false);
-  readonly seccion = signal<'catalogo' | 'producto' | 'categoria' | 'pedidos' | 'usuarios' | 'inventario' | 'configuracion' | 'clientes' | 'dashboard' | 'reportes' | 'pagos'>(typeof window !== 'undefined' && window.location.pathname === '/dashboard' ? 'dashboard' : typeof window !== 'undefined' && window.location.pathname === '/reportes' ? 'reportes' : typeof window !== 'undefined' && window.location.pathname === '/pagos' ? 'pagos' : typeof window !== 'undefined' && window.location.pathname === '/usuarios' ? 'usuarios' : typeof window !== 'undefined' && window.location.pathname === '/inventario' ? 'inventario' : typeof window !== 'undefined' && window.location.pathname === '/configuracion' ? 'configuracion' : typeof window !== 'undefined' && window.location.pathname === '/clientes' ? 'clientes' : 'catalogo');
+  readonly seccion = signal<'catalogo' | 'producto' | 'categoria' | 'pedidos' | 'usuarios' | 'inventario' | 'configuracion' | 'clientes' | 'dashboard' | 'reportes' | 'pagos' | 'notificaciones'>(typeof window !== 'undefined' && window.location.pathname === '/dashboard' ? 'dashboard' : typeof window !== 'undefined' && window.location.pathname === '/reportes' ? 'reportes' : typeof window !== 'undefined' && window.location.pathname === '/pagos' ? 'pagos' : typeof window !== 'undefined' && window.location.pathname === '/notificaciones' ? 'notificaciones' : typeof window !== 'undefined' && window.location.pathname === '/usuarios' ? 'usuarios' : typeof window !== 'undefined' && window.location.pathname === '/inventario' ? 'inventario' : typeof window !== 'undefined' && window.location.pathname === '/configuracion' ? 'configuracion' : typeof window !== 'undefined' && window.location.pathname === '/clientes' ? 'clientes' : 'catalogo');
   readonly pedidoOcupado = signal(false);
+  readonly noLeidasNotificaciones = signal(0);
+  readonly etiquetaNotificaciones = computed(() => this.noLeidasNotificaciones() > 0 ? `Notificaciones (${this.noLeidasNotificaciones()})` : 'Notificaciones');
   readonly vistaPrevia = signal('');
   readonly ocupado = signal(false);
   readonly aviso = signal('');
@@ -121,9 +124,9 @@ export class PanelComponent {
 
   readonly agotados = computed(() => this.productos().filter((p) => p.stock === 0).length);
 
-  ir(seccion: 'catalogo' | 'producto' | 'categoria' | 'pedidos' | 'usuarios' | 'inventario' | 'configuracion' | 'clientes' | 'dashboard' | 'reportes' | 'pagos'): void {
+  ir(seccion: 'catalogo' | 'producto' | 'categoria' | 'pedidos' | 'usuarios' | 'inventario' | 'configuracion' | 'clientes' | 'dashboard' | 'reportes' | 'pagos' | 'notificaciones'): void {
     if (this.pedidoOcupado()) return;
-    if (typeof window !== 'undefined') window.history.pushState(null, '', seccion === 'usuarios' ? '/usuarios' : seccion === 'inventario' ? '/inventario' : seccion === 'configuracion' ? '/configuracion' : seccion === 'clientes' ? '/clientes' : seccion === 'dashboard' ? '/dashboard' : seccion === 'reportes' ? '/reportes' : seccion === 'pagos' ? '/pagos' : '/');
+    if (typeof window !== 'undefined') window.history.pushState(null, '', seccion === 'usuarios' ? '/usuarios' : seccion === 'inventario' ? '/inventario' : seccion === 'configuracion' ? '/configuracion' : seccion === 'clientes' ? '/clientes' : seccion === 'dashboard' ? '/dashboard' : seccion === 'reportes' ? '/reportes' : seccion === 'pagos' ? '/pagos' : seccion === 'notificaciones' ? '/notificaciones' : '/');
     this.seccion.set(seccion);
     this.vistaPrevia.set('');
     this.error.set('');
@@ -133,7 +136,7 @@ export class PanelComponent {
   @HostListener('window:popstate')
   alNavegar(): void {
     if (this.pedidoOcupado()) return;
-    this.seccion.set(window.location.pathname === '/usuarios' ? 'usuarios' : window.location.pathname === '/inventario' ? 'inventario' : window.location.pathname === '/configuracion' ? 'configuracion' : window.location.pathname === '/clientes' ? 'clientes' : window.location.pathname === '/dashboard' ? 'dashboard' : window.location.pathname === '/reportes' ? 'reportes' : window.location.pathname === '/pagos' ? 'pagos' : 'catalogo');
+    this.seccion.set(window.location.pathname === '/usuarios' ? 'usuarios' : window.location.pathname === '/inventario' ? 'inventario' : window.location.pathname === '/configuracion' ? 'configuracion' : window.location.pathname === '/clientes' ? 'clientes' : window.location.pathname === '/dashboard' ? 'dashboard' : window.location.pathname === '/reportes' ? 'reportes' : window.location.pathname === '/pagos' ? 'pagos' : window.location.pathname === '/notificaciones' ? 'notificaciones' : 'catalogo');
   }
 
   previsualizar(evento: Event): void {
@@ -155,6 +158,7 @@ export class PanelComponent {
       formulario.reset();
       await this.recargar();
       this.autenticado.set(true);
+      void this.cargarNoLeidas();
     });
   }
 
@@ -262,6 +266,16 @@ export class PanelComponent {
     this.seccion.set('catalogo');
     this.categorias.set([]);
     this.productos.set([]);
+    this.noLeidasNotificaciones.set(0);
+  }
+
+  private async cargarNoLeidas(): Promise<void> {
+    try {
+      const datos = await this.api<{ no_leidas: number }>('GET', 'notificaciones?pagina=1&limite=1');
+      this.noLeidasNotificaciones.set(datos.no_leidas);
+    } catch {
+      this.noLeidasNotificaciones.set(0);
+    }
   }
 
   private async recargar(): Promise<void> {
