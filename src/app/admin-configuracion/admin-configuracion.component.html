@@ -22,7 +22,7 @@
       </fieldset>
       <fieldset class="tarjeta">
         <legend>Horarios de atención</legend>
-        <p class="ayuda">Zona: America/Guayaquil. Cada día cerrado queda fuera del horario. Use HH:MM; puede escribir 24:00 solo como cierre. Las restricciones legales se comprueban en el Backend.</p>
+        <p class="ayuda">Zona: America/Guayaquil. Horario oficial: lunes a sábado de 00:00 a 24:00; el domingo está cerrado y no se puede cambiar. Puede acortar el horario de un día o cerrarlo, pero no ampliarlo. Use HH:MM; puede escribir 24:00 solo como cierre. Las restricciones legales se comprueban en el Backend.</p>
         <div class="dias">
           @for (item of dias; track item.dia) {
             <div class="fila-dia" [attr.aria-label]="item.nombre">
@@ -31,6 +31,7 @@
               <label>Cierra <input [attr.name]="'cierra-' + item.dia" type="text" inputmode="numeric" placeholder="HH:MM o 24:00" maxlength="5" [value]="horario(item.dia)?.cierra ?? ''" [required]="abiertos().has(item.dia)" [disabled]="!abiertos().has(item.dia) || ocupado()" /></label>
             </div>
           }
+          <div class="fila-dia fila-fija" role="group" aria-label="Domingo"><span>Domingo: cerrado</span></div>
         </div>
       </fieldset>
       <div class="pareja">

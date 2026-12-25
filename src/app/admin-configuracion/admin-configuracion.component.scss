@@ -16,6 +16,7 @@ input[type='checkbox'] { width: 20px; height: 20px; flex: 0 0 20px; accent-color
 .dias { display: grid; gap: .6rem; margin-top: .85rem; }
 .fila-dia { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(130px, 1fr) minmax(130px, 1fr); align-items: end; gap: .8rem; padding: .65rem .75rem; border: 1px solid var(--borde); border-radius: 8px; }
 .fila-dia:nth-child(even) { background: var(--fondo); }
+.fila-fija { display: flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--texto-secundario); }
 .pareja { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .ancho-corto { max-width: 340px; }
 .ayuda { margin: .7rem 0 0; font-size: .91rem; line-height: 1.5; }

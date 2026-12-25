@@ -3,7 +3,7 @@ import { AdminConfiguracionService, CambioConfiguracion, ConfiguracionNegocio, D
 
 export const DIAS_SEMANA = [
   { dia: 1, nombre: 'Lunes' }, { dia: 2, nombre: 'Martes' }, { dia: 3, nombre: 'Miércoles' },
-  { dia: 4, nombre: 'Jueves' }, { dia: 5, nombre: 'Viernes' }, { dia: 6, nombre: 'Sábado' }, { dia: 0, nombre: 'Domingo' },
+  { dia: 4, nombre: 'Jueves' }, { dia: 5, nombre: 'Viernes' }, { dia: 6, nombre: 'Sábado' },
 ] as const;
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -40,7 +40,9 @@ export class AdminConfiguracionComponent implements OnInit {
     return Number.isNaN(instante.getTime()) ? 'Fecha no disponible' : new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Guayaquil' }).format(instante);
   }
 
-  horario(dia: number): DiaHorario | undefined { return this.configuracion()?.horarios.dias.find(item => item.dia === dia); }
+  horario(dia: number): DiaHorario | undefined { return this.diasLaborables(this.configuracion()?.horarios.dias ?? []).find(item => item.dia === dia); }
+
+  private diasLaborables(dias: readonly DiaHorario[]): DiaHorario[] { return dias.filter(item => item.dia >= 1 && item.dia <= 6); }
 
   camposCambiados(cambios: CambioConfiguracion): string {
     const nombres: Record<keyof CambioConfiguracion, string> = {
@@ -87,7 +89,7 @@ export class AdminConfiguracionComponent implements OnInit {
       const resultado = await this.servicio.consultar();
       if (n !== this.secuencia) return;
       this.configuracion.set(resultado);
-      this.abiertos.set(new Set(resultado.horarios.dias.map(item => item.dia)));
+      this.abiertos.set(new Set(this.diasLaborables(resultado.horarios.dias).map(item => item.dia)));
       this.estado.set('listo');
     } catch (error) {
       if (n !== this.secuencia) return;
@@ -121,13 +123,13 @@ export class AdminConfiguracionComponent implements OnInit {
       const abre = String(datos.get(`abre-${dia}`) ?? '');
       const cierra = String(datos.get(`cierra-${dia}`) ?? '');
       if (!HORA.test(abre) || !(HORA.test(cierra) || cierra === '24:00') || abre >= cierra) {
-        this.error.set('Revise el horario: apertura y cierre deben estar en HH:MM, con apertura anterior al cierre. Se admite 24:00 solo como cierre.');
+        this.error.set('Revise el horario: apertura y cierre deben estar en HH:MM entre 00:00 y 24:00, con apertura anterior al cierre. Se admite 24:00 solo como cierre.');
         return;
       }
       dias.push({ dia, abre, cierra });
     }
     if (!dias.length) {
-      this.error.set('Configure al menos un día abierto. Los días sin horario se consideran cerrados.');
+      this.error.set('Configure al menos un día abierto de lunes a sábado. Los días sin horario se consideran cerrados.');
       return;
     }
     dias.sort((a, b) => a.dia - b.dia);
@@ -139,7 +141,7 @@ export class AdminConfiguracionComponent implements OnInit {
     if (nombre !== actual.nombre_comercial) cambios.nombre_comercial = nombre;
     if (direccion !== actual.direccion) cambios.direccion = direccion;
     if (telefono !== actual.telefono) cambios.telefono = telefono;
-    if (JSON.stringify(horarios.dias) !== JSON.stringify([...actual.horarios.dias].sort((a, b) => a.dia - b.dia))) cambios.horarios = horarios;
+    if (JSON.stringify(horarios.dias) !== JSON.stringify(this.diasLaborables(actual.horarios.dias).sort((a, b) => a.dia - b.dia))) cambios.horarios = horarios;
     if (retiro !== actual.modalidades.retiro || domicilio !== (actual.modalidades.domicilio !== false)) cambios.modalidades = { retiro, domicilio };
     if (efectivo !== actual.metodos_pago.efectivo) {
       if (actual.metodos_pago.banca_movil) {
@@ -173,7 +175,7 @@ export class AdminConfiguracionComponent implements OnInit {
     try {
       const resultado = await this.servicio.guardar(cambios);
       this.configuracion.set(resultado.configuracion);
-      this.abiertos.set(new Set(resultado.configuracion.horarios.dias.map(item => item.dia)));
+      this.abiertos.set(new Set(this.diasLaborables(resultado.configuracion.horarios.dias).map(item => item.dia)));
       this.aviso.set(resultado.cambio ? 'Configuración actualizada según el servidor.' : 'El servidor confirmó que la configuración ya tenía esos valores; no hubo cambios.');
       this.pendientes.set(null);
       dialogo.close();

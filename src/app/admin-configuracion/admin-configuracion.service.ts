@@ -44,6 +44,18 @@ export function mensajeConfiguracion(error: unknown): string {
 const esObjeto = (valor: unknown): valor is Record<string, unknown> => valor !== null && typeof valor === 'object' && !Array.isArray(valor);
 const esHora = (valor: unknown, cierre = false): valor is string => typeof valor === 'string' && (/^([01]\d|2[0-3]):[0-5]\d$/.test(valor) || (cierre && valor === '24:00'));
 
+const esDiaLaborable = (dia: unknown): dia is number => Number.isInteger(dia) && (dia as number) >= 1 && (dia as number) <= 6;
+
+export function esHorarioEnviable(horarios: Horarios | undefined): boolean {
+  if (!horarios || horarios.zona !== 'America/Guayaquil' || !Array.isArray(horarios.dias) || horarios.dias.length < 1 || horarios.dias.length > 6) return false;
+  const vistos = new Set<number>();
+  return horarios.dias.every(d => {
+    if (!esObjeto(d) || Object.keys(d).length !== 3 || !esDiaLaborable(d.dia) || vistos.has(d.dia) || !esHora(d.abre) || !esHora(d.cierra, true) || d.abre >= d.cierra) return false;
+    vistos.add(d.dia);
+    return true;
+  });
+}
+
 function esConfiguracion(valor: unknown): valor is ConfiguracionNegocio {
   if (!esObjeto(valor) || !esObjeto(valor['horarios']) || !esObjeto(valor['modalidades']) || !esObjeto(valor['metodos_pago'])) return false;
   const horario = valor['horarios'];
@@ -71,7 +83,7 @@ function proyeccion(valor: ConfiguracionNegocio): ConfiguracionNegocio {
     nombre_comercial: valor.nombre_comercial,
     direccion: valor.direccion,
     telefono: valor.telefono,
-    horarios: { zona: 'America/Guayaquil', dias: valor.horarios.dias.map(d => ({ dia: d.dia, abre: d.abre, cierra: d.cierra })) },
+    horarios: { zona: 'America/Guayaquil', dias: valor.horarios.dias.filter(d => d.dia >= 1 && d.dia <= 6).map(d => ({ dia: d.dia, abre: d.abre, cierra: d.cierra })) },
     modalidades: { retiro: valor.modalidades.retiro, ...(valor.modalidades.domicilio !== undefined ? { domicilio: valor.modalidades.domicilio } : {}) },
     metodos_pago: { efectivo: valor.metodos_pago.efectivo, banca_movil: valor.metodos_pago.banca_movil },
     stock_minimo_default: valor.stock_minimo_default,
@@ -106,7 +118,7 @@ export class AdminConfiguracionService {
   }
 
   async guardar(cambios: CambioConfiguracion): Promise<ResultadoConfiguracion> {
-    if (!Object.keys(cambios).length || Object.keys(cambios).some(c => !['nombre_comercial', 'direccion', 'telefono', 'horarios', 'modalidades', 'metodos_pago', 'stock_minimo_default'].includes(c)) || cambios.metodos_pago?.banca_movil === true) throw new ErrorConfiguracionApi(400, 'entrada_invalida');
+    if (!Object.keys(cambios).length || Object.keys(cambios).some(c => !['nombre_comercial', 'direccion', 'telefono', 'horarios', 'modalidades', 'metodos_pago', 'stock_minimo_default'].includes(c)) || cambios.metodos_pago?.banca_movil === true || (cambios.horarios !== undefined && !esHorarioEnviable(cambios.horarios))) throw new ErrorConfiguracionApi(400, 'entrada_invalida');
     const resultado = await this.api('PATCH', cambios);
     if (!esObjeto(resultado) || typeof resultado['cambio'] !== 'boolean' || !esConfiguracion(resultado['configuracion'])) throw new ErrorConfiguracionApi(503, 'respuesta_invalida');
     return { cambio: resultado['cambio'], configuracion: proyeccion(resultado['configuracion']) } as ResultadoConfiguracion;
