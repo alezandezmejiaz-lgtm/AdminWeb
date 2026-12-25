@@ -1,32 +1,20 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, OnInit, computed, input, output, signal } from '@angular/core';
+import { Component, OnInit, inject, input, output, signal } from '@angular/core';
 import { Agrupacion, AdminReportesService, DomiciliosReporte, ErrorReportesApi, EstadoExistencia, FiltroExportacion, FiltroInventario, FiltroMovimientos, FiltroProductosVendidos, FiltroUtilidades, FiltroVentas, InventarioReporte, IvaReporte, OrdenProductos, PaginaReporte, PedidosPorEstado, PerdidasReporte, Periodo, ProductosVendidosReporte, ReporteExportable, TipoMovimiento, UtilidadesReporte, VentasReporte, descargarArchivo, limiteTopValido, mensajeExportacion, mensajeReportes, mesActualEcuador, mesValido, MovimientoReporte, periodoValido } from './admin-reportes.service';
 
+import { FABRICA_TRABAJADOR_REPORTES, ModoProcesamiento, ProcesadorReportes, UMBRAL_WORKER_REPORTES } from './procesador-reportes';
+import { BarraGrafica, ResultadoCalculo, SolicitudCalculo, construirBarras } from './reportes-calculo';
+
+export { construirBarras };
+export type { BarraGrafica };
+
 type Seccion = 'pedidos' | 'inventario' | 'movimientos' | 'ventas' | 'productos' | 'utilidades' | 'iva' | 'perdidas' | 'domicilios';
-export interface BarraGrafica { etiqueta: string; texto: string; porcentaje: number; negativo: boolean }
-interface DatoBarra { etiqueta: string; valor: string; texto?: string }
 
 const REPORTE_POR_SECCION: Record<Seccion, ReporteExportable> = {
   pedidos: 'pedidos-por-estado', inventario: 'inventario', movimientos: 'movimientos', ventas: 'ventas', productos: 'productos-vendidos', utilidades: 'utilidades', iva: 'iva', perdidas: 'perdidas', domicilios: 'domicilios',
 };
 
-function aCentimos(valor: string): bigint {
-  const partes = /^(-?)(\d{1,12})(?:\.(\d{1,2}))?$/.exec(valor);
-  if (!partes) return 0n;
-  const centimos = BigInt(partes[2]) * 100n + BigInt((partes[3] ?? '').padEnd(2, '0') || '0');
-  return partes[1] ? -centimos : centimos;
-}
-
-export function construirBarras(datos: readonly DatoBarra[]): BarraGrafica[] {
-  const valores = datos.map(d => aCentimos(d.valor));
-  const maximo = valores.reduce((m, v) => (v > m ? v : m), 0n);
-  return datos.map((d, i) => ({
-    etiqueta: d.etiqueta,
-    texto: d.texto ?? d.valor,
-    porcentaje: maximo > 0n && valores[i] > 0n ? Number((valores[i] * 1000n) / maximo) / 10 : 0,
-    negativo: valores[i] < 0n,
-  }));
-}
+const GRAFICO_VACIO: ResultadoCalculo = { id: '', barras: [], total: '0.00', totalTexto: 'USD 0.00' };
 
 @Component({ selector: 'app-admin-reportes', imports: [NgTemplateOutlet], templateUrl: './admin-reportes.component.html', styleUrl: './admin-reportes.component.scss' })
 export class AdminReportesComponent implements OnInit {
@@ -66,16 +54,72 @@ export class AdminReportesComponent implements OnInit {
   readonly nombresMetodo: Record<string, string> = { efectivo: 'Efectivo', banca_movil: 'Banca móvil' };
   readonly nombresCanal: Record<string, string> = { local: 'Ventas locales', digital: 'Ventas digitales' };
 
-  readonly barrasVentas = computed(() => construirBarras((this.ventas()?.datos ?? []).map(d => ({ etiqueta: d.periodo, valor: d.total_vendido, texto: `USD ${d.total_vendido}` }))));
-  readonly barrasCanal = computed(() => construirBarras((this.ventas()?.por_canal ?? []).map(d => ({ etiqueta: this.nombresCanal[d.canal], valor: d.total_vendido, texto: `USD ${d.total_vendido}` }))));
-  readonly barrasProductos = computed(() => construirBarras((this.productos()?.datos ?? []).map(d => ({ etiqueta: d.nombre, valor: String(d.unidades), texto: `${d.unidades} unidades` }))));
-  readonly barrasUtilidades = computed(() => construirBarras((this.utilidades()?.por_periodo ?? []).map(d => ({ etiqueta: d.periodo, valor: d.utilidad_bruta, texto: `USD ${d.utilidad_bruta}${d.utilidad_bruta.startsWith('-') ? ' (negativa)' : ''}` }))));
-  readonly barrasIva = computed(() => construirBarras((this.iva()?.datos ?? []).map(d => ({ etiqueta: `Tarifa ${d.tarifa} %`, valor: d.iva, texto: `USD ${d.iva}` }))));
-  readonly barrasPerdidas = computed(() => construirBarras((this.perdidas()?.por_causa ?? []).map(d => ({ etiqueta: this.nombresCausa[d.causa] ?? d.causa, valor: d.valor_perdida, texto: `USD ${d.valor_perdida}` }))));
-  readonly barrasDomicilios = computed(() => {
-    const r = this.domicilios();
-    return r ? construirBarras([{ etiqueta: 'Ingresos de domicilio', valor: r.ingresos_domicilio, texto: `USD ${r.ingresos_domicilio}` }, { etiqueta: 'Gastos de domicilio', valor: r.total_gastos, texto: `USD ${r.total_gastos}` }]) : [];
-  });
+  private readonly procesador = new ProcesadorReportes(inject(FABRICA_TRABAJADOR_REPORTES), inject(UMBRAL_WORKER_REPORTES));
+  readonly calculados = signal<Readonly<Record<string, ResultadoCalculo>>>({});
+  readonly modoProcesamiento = signal<ModoProcesamiento>('directo');
+  readonly procesando = signal(false);
+
+  resultadoGrafico(id: string): ResultadoCalculo { return this.calculados()[id] ?? GRAFICO_VACIO; }
+
+  private solicitudesDe(seccion: Seccion): { lote: SolicitudCalculo[]; filas: number } {
+    const importe = (v: string) => `USD ${v}`;
+    switch (seccion) {
+      case 'ventas': {
+        const r = this.ventas();
+        if (!r) break;
+        return {
+          lote: [
+            { id: 'ventas', unidad: 'importe', datos: r.datos.map(d => ({ etiqueta: d.periodo, valor: d.total_vendido, texto: importe(d.total_vendido) })) },
+            { id: 'canal', unidad: 'importe', datos: r.por_canal.map(d => ({ etiqueta: this.nombresCanal[d.canal], valor: d.total_vendido, texto: importe(d.total_vendido) })) },
+          ],
+          filas: r.datos.length + r.por_canal.length + r.por_metodo_pago.length,
+        };
+      }
+      case 'productos': {
+        const r = this.productos();
+        if (!r) break;
+        return { lote: [{ id: 'productos', unidad: 'entero', orden: r.orden === 'mas' ? 'desc' : 'asc', datos: r.datos.map(d => ({ etiqueta: d.nombre, valor: String(d.unidades), texto: `${d.unidades} unidades` })) }], filas: r.datos.length };
+      }
+      case 'utilidades': {
+        const r = this.utilidades();
+        if (!r) break;
+        return { lote: [{ id: 'utilidades', unidad: 'importe', datos: r.por_periodo.map(d => ({ etiqueta: d.periodo, valor: d.utilidad_bruta, texto: `USD ${d.utilidad_bruta}${d.utilidad_bruta.startsWith('-') ? ' (negativa)' : ''}` })) }], filas: r.por_periodo.length + r.por_producto.length };
+      }
+      case 'iva': {
+        const r = this.iva();
+        if (!r) break;
+        return { lote: [{ id: 'iva', unidad: 'importe', datos: r.datos.map(d => ({ etiqueta: `Tarifa ${d.tarifa} %`, valor: d.iva, texto: importe(d.iva) })) }], filas: r.datos.length };
+      }
+      case 'perdidas': {
+        const r = this.perdidas();
+        if (!r) break;
+        return { lote: [{ id: 'perdidas', unidad: 'importe', orden: 'desc', datos: r.por_causa.map(d => ({ etiqueta: this.nombresCausa[d.causa] ?? d.causa, valor: d.valor_perdida, texto: importe(d.valor_perdida) })) }], filas: r.por_causa.length + r.por_producto.length };
+      }
+      case 'domicilios': {
+        const r = this.domicilios();
+        if (!r) break;
+        return { lote: [{ id: 'domicilios', unidad: 'importe', datos: [{ etiqueta: 'Ingresos de domicilio', valor: r.ingresos_domicilio, texto: importe(r.ingresos_domicilio) }, { etiqueta: 'Gastos de domicilio', valor: r.total_gastos, texto: importe(r.total_gastos) }] }], filas: r.gastos.length + 1 };
+      }
+      default:
+        break;
+    }
+    return { lote: [], filas: 0 };
+  }
+
+  private async calcular(seccion: Seccion, n: number): Promise<boolean> {
+    const { lote, filas } = this.solicitudesDe(seccion);
+    if (!lote.length) return true;
+    this.procesando.set(true);
+    try {
+      const resultado = await this.procesador.procesar(lote, filas);
+      if (n !== this.secuencia) return false;
+      this.calculados.set(Object.fromEntries(resultado.resultados.map(r => [r.id, r])));
+      this.modoProcesamiento.set(resultado.modo);
+      return true;
+    } finally {
+      if (n === this.secuencia) this.procesando.set(false);
+    }
+  }
 
   ngOnInit(): void { void this.cargar(); }
   fecha(valor: string): string {
@@ -212,6 +256,9 @@ export class AdminReportesComponent implements OnInit {
     this.iva.set(null);
     this.perdidas.set(null);
     this.domicilios.set(null);
+    this.calculados.set({});
+    this.modoProcesamiento.set('directo');
+    this.procesando.set(false);
     this.estado.set('cargando');
     this.error.set('');
     this.errorExportacion.set('');
@@ -254,9 +301,11 @@ export class AdminReportesComponent implements OnInit {
         if (n !== this.secuencia) return;
         this.domicilios.set(valor);
       }
+      if (!(await this.calcular(seccion, n))) return;
       this.estado.set('listo');
     } catch (error) {
       if (n !== this.secuencia) return;
+      this.procesando.set(false);
       if (error instanceof ErrorReportesApi && error.estado === 401) { this.sesionVencida.emit(); return; }
       this.error.set(mensajeReportes(error));
       this.estado.set(error instanceof ErrorReportesApi && error.estado === 403 ? 'sin_permiso' : 'error');

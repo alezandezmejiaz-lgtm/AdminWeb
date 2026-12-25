@@ -27,6 +27,7 @@ tr:last-child .barra span { background: var(--rojo); }
 h3 { font-size: 1.1rem; margin: 1.5rem 0 .2rem; }
 .nota { padding: .6rem .8rem; margin: .5rem 0; color: var(--texto); background: #fff; border-left: 4px solid var(--primario); border-radius: 4px; }
 tfoot th, tfoot td { font-weight: 700; border-top: 2px solid var(--texto); }
+.indicador { padding: .5rem .8rem; margin: .5rem 0; background: #fff; border-left: 4px solid var(--primario); border-radius: 4px; color: var(--texto-secundario); }
 .descarga { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: .5rem 0 1rem; }
 .descarga p { margin: 0; }
 button.secundario { background: #fff; color: var(--primario); }
