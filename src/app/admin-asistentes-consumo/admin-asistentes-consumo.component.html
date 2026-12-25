@@ -1,0 +1,52 @@
+<section class="consumo" aria-labelledby="titulo-consumo">
+  <header class="encabezado">
+    <p class="contexto">Administración / Asistentes</p>
+    <h1 #titulo id="titulo-consumo" tabindex="-1">Consumo de asistentes</h1>
+    <p>Consumo y reservas del mes de los asistentes. Alerta desde USD 4.00 y bloqueo desde USD 5.00; la autorización y los límites definitivos corresponden al Backend.</p>
+  </header>
+
+  <div class="acciones">
+    <button class="boton" type="button" [disabled]="estadoVista() === 'cargando'" (click)="cargar()">{{ estadoVista() === 'cargando' ? 'Actualizando…' : 'Actualizar' }}</button>
+  </div>
+
+  @if (error()) { <p class="mensaje error" role="alert">{{ error() }}</p> }
+  @if (estadoVista() === 'cargando') { <p role="status">Cargando consumo de asistentes…</p> }
+  @if (estadoVista() === 'sin_permiso') { <p class="ayuda" role="status">Su cuenta no puede consultar el consumo de asistentes.</p> }
+
+  @if (consumo(); as c) {
+    <div class="tarjetas">
+      <article class="tarjeta"><span>Mes</span><strong>{{ mes(c.mes) }}</strong></article>
+      <article class="tarjeta"><span>Consumido</span><strong>USD {{ c.consumido_usd }}</strong></article>
+      <article class="tarjeta"><span>Reservado</span><strong>USD {{ c.reservado_usd }}</strong></article>
+      <article class="tarjeta"><span>Restante hasta USD {{ c.limite_bloqueo_usd }}</span><strong>{{ restante() }}</strong></article>
+    </div>
+
+    <section class="tarjeta" aria-labelledby="titulo-progreso">
+      <h2 id="titulo-progreso">Presupuesto del mes</h2>
+      <p class="estado" [class.alerta]="c.estado === 'alerta'" [class.bloqueado]="c.estado === 'bloqueado'">Estado: <strong>{{ nombresEstado[c.estado] }}</strong></p>
+      <div class="barra" role="progressbar" aria-labelledby="titulo-progreso" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="porcentaje()" [attr.aria-valuetext]="textoProgreso()">
+        <div class="relleno" [class.alerta]="c.estado === 'alerta'" [class.bloqueado]="c.estado === 'bloqueado'" [style.width.%]="porcentaje()"></div>
+      </div>
+      <p class="ayuda">{{ textoProgreso() }}</p>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="titulo-consultas">
+      <h2 id="titulo-consultas">Consultas por asistente</h2>
+      @if (c.consultas_por_asistente.length) {
+        <div class="tabla" role="region" aria-label="Consultas por asistente" tabindex="0">
+          <table>
+            <caption>Consultas por asistente en el mes</caption>
+            <thead><tr><th scope="col">Asistente</th><th scope="col">Consultas</th></tr></thead>
+            <tbody>
+              @for (f of c.consultas_por_asistente; track f.asistente) {
+                <tr><th scope="row">{{ f.asistente }}</th><td>{{ f.consultas }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="ayuda" role="status">No hay consultas registradas este mes.</p>
+      }
+    </section>
+  }
+</section>

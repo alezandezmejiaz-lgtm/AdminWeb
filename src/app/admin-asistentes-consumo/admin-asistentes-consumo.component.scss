@@ -1,0 +1,30 @@
+:host { display: block; }
+.consumo { display: grid; gap: 1rem; max-width: 1050px; color: var(--texto); }
+.encabezado { margin-bottom: .5rem; }
+.encabezado h1 { margin: .25rem 0; font-size: 1.9rem; }
+.encabezado p:last-child, .ayuda { color: var(--texto-secundario); }
+.contexto { margin: 0; color: var(--primario); font-size: .8rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; }
+.tarjeta { min-width: 0; margin: 0; padding: 1.3rem; background: #fff; border: 1px solid var(--borde); border-radius: 12px; }
+.tarjeta h2 { margin: 0 0 .85rem; font-size: 1.2rem; }
+.tarjetas .tarjeta { display: grid; gap: .35rem; }
+.tarjetas .tarjeta span { color: var(--texto-secundario); font-size: .9rem; }
+.tarjetas .tarjeta strong { font-size: 1.4rem; overflow-wrap: anywhere; }
+.estado { margin: 0 0 .75rem; }
+.estado.alerta { color: #8a5a00; }
+.estado.bloqueado { color: #a62222; }
+.barra { height: 16px; overflow: hidden; background: #e6eaf0; border: 1px solid #8794a6; border-radius: 8px; }
+.relleno { height: 100%; background: #2e7d32; }
+.relleno.alerta { background: #b26a00; }
+.relleno.bloqueado { background: #c62828; }
+.tabla { overflow-x: auto; margin: .8rem 0; }
+table { width: 100%; min-width: 320px; border-collapse: collapse; }
+caption { text-align: left; font-weight: 600; padding-bottom: .4rem; }
+th, td { padding: .6rem .7rem; border-bottom: 1px solid var(--borde); text-align: left; }
+.ayuda { margin: .5rem 0 0; font-size: .91rem; line-height: 1.5; }
+.acciones { display: flex; justify-content: flex-start; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.boton { min-height: 44px; padding: .65rem 1rem; border: 1px solid var(--primario); border-radius: 8px; background: var(--primario); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+:is(button, input, select, textarea):focus-visible, .tabla:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+button:disabled { opacity: .6; cursor: not-allowed; }
+.mensaje { padding: .8rem 1rem; border-left: 4px solid #2e7d32; border-radius: 6px; background: #e8f5e9; color: #206326; }
+.mensaje.error { border-color: #c62828; background: #fdebec; color: #a62222; }
