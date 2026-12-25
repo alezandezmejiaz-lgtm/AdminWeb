@@ -96,6 +96,7 @@
           Clientes
         </button>
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'reportes' ? 'page' : null" (click)="ir('reportes')">Reportes</button>
+        <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'iva' ? 'page' : null" (click)="ir('iva')">IVA y costos</button>
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'configuracion' ? 'page' : null" (click)="ir('configuracion')">
           Configuración
         </button>
@@ -129,6 +130,9 @@
         }
         @case ('configuracion') {
           <app-admin-configuracion [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+        }
+        @case ('iva') {
+          <app-admin-iva [token]="credencialPedidos()" [productos]="productosIva()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
         }
         @case ('inventario') {
           <app-admin-inventario [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />

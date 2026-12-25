@@ -1,0 +1,86 @@
+<section class="iva" aria-labelledby="titulo-iva">
+  <header class="encabezado">
+    <p class="contexto">Administración / IVA y costos</p>
+    <h1 #titulo id="titulo-iva" tabindex="-1">IVA y costos</h1>
+    <p>Precio final con IVA incluido; el costo se registra sin IVA. La autorización y validación definitivas corresponden al Backend.</p>
+  </header>
+
+  <section class="tarjeta" aria-labelledby="titulo-tarifas">
+    <h2 id="titulo-tarifas">Tarifas de IVA</h2>
+    @if (errorTarifas()) { <p class="mensaje error" role="alert">{{ errorTarifas() }}</p> }
+    @if (avisoTarifas()) { <p class="mensaje exito" role="status">{{ avisoTarifas() }}</p> }
+    @if (estado() === 'cargando') { <p role="status">Cargando tarifas de IVA autorizadas…</p> }
+    @if (estado() === 'error') { <button class="boton secundario" type="button" (click)="cargar()">Volver a consultar las tarifas</button> }
+    @if (estado() === 'sin_permiso') { <p class="ayuda" role="status">Su cuenta no puede consultar las tarifas de IVA.</p> }
+    @if (estado() === 'listo') {
+      @if (tarifas().length) {
+        <div class="tabla" role="region" aria-label="Listado de tarifas de IVA" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Vigente desde</th><th scope="col">Tarifa</th><th scope="col">Descripción</th></tr></thead>
+            <tbody>
+              @for (t of tarifas(); track t.id_tarifa_iva) {
+                <tr><th scope="row">{{ fecha(t.vigente_desde) }}</th><td>{{ t.tarifa }} %</td><td>{{ t.descripcion ?? 'Sin descripción' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="ayuda" role="status">No hay tarifas de IVA registradas.</p>
+      }
+    }
+
+    <h3>Nueva tarifa de IVA</h3>
+    <form #formularioTarifa class="formulario" (submit)="prepararTarifa($event, confirmacionTarifa)">
+      <div class="campos">
+        <label>Tarifa (%) <input name="tarifa" inputmode="decimal" placeholder="15" maxlength="6" required [disabled]="ocupado()" /></label>
+        <label>Vigente desde <input name="vigente_desde" type="date" required [disabled]="ocupado()" /></label>
+        <label class="ancha">Descripción (opcional) <input name="descripcion" maxlength="150" [disabled]="ocupado()" /></label>
+      </div>
+      <p class="ayuda">Las tarifas vigentes no se editan ni se borran: una corrección se registra como nueva tarifa con otra fecha</p>
+      <div class="acciones"><button class="boton" type="submit" [disabled]="ocupado()">Revisar tarifa</button></div>
+    </form>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="titulo-costo">
+    <h2 id="titulo-costo">Costo de adquisición por producto</h2>
+    <p class="ayuda">Precio final con IVA incluido; el costo se registra sin IVA</p>
+    @if (errorCosto()) { <p class="mensaje error" role="alert">{{ errorCosto() }}</p> }
+    @if (avisoCosto()) { <p class="mensaje exito" role="status">{{ avisoCosto() }}</p> }
+    @if (resultadoCosto(); as r) {
+      <p class="meta" role="status">Producto: {{ r.nombre }} · Costo (sin IVA): {{ r.producto.costo_adquisicion }} · Procedencia: {{ r.producto.procedencia ?? 'No registrada' }}</p>
+    }
+    @if (!productos().length) {
+      <p class="ayuda" role="status">No hay productos del catálogo disponibles para registrar costos.</p>
+    }
+    <form #formularioCosto class="formulario" (submit)="prepararCosto($event, confirmacionCosto)">
+      <div class="campos">
+        <label class="ancha">Producto
+          <select name="producto" required [disabled]="ocupado() || !productos().length">
+            <option value="">Seleccione</option>
+            @for (p of productos(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
+          </select>
+        </label>
+        <label>Costo de adquisición (USD, sin IVA) <input name="costo_adquisicion" inputmode="decimal" placeholder="10.50" maxlength="13" required [disabled]="ocupado()" /></label>
+        <label>Procedencia (opcional) <input name="procedencia" maxlength="100" [disabled]="ocupado()" /></label>
+      </div>
+      <p class="ayuda">Si deja la procedencia vacía se conserva la registrada. El costo no se muestra fuera de esta vista.</p>
+      <div class="acciones"><button class="boton" type="submit" [disabled]="ocupado() || !productos().length">Revisar costo</button></div>
+    </form>
+  </section>
+
+  <dialog #confirmacionTarifa aria-labelledby="titulo-confirmar-tarifa" (close)="nuevaTarifa.set(null)">
+    <h2 id="titulo-confirmar-tarifa">Confirmar nueva tarifa de IVA</h2>
+    @if (nuevaTarifa(); as n) {
+      <p>Se registrará la tarifa {{ n.tarifa }} % vigente desde {{ fecha(n.vigente_desde) }}. No podrá editarse ni borrarse.</p>
+      <div class="acciones"><button class="boton secundario" type="button" [disabled]="ocupado()" (click)="cancelarTarifa(confirmacionTarifa)">Volver a editar</button><button class="boton" type="button" [disabled]="ocupado()" (click)="guardarTarifa(confirmacionTarifa, formularioTarifa)">{{ ocupado() ? 'Guardando…' : 'Confirmar y registrar' }}</button></div>
+    }
+  </dialog>
+
+  <dialog #confirmacionCosto aria-labelledby="titulo-confirmar-costo" (close)="cambioCosto.set(null)">
+    <h2 id="titulo-confirmar-costo">Confirmar costo de adquisición</h2>
+    @if (cambioCosto(); as c) {
+      <p>Se registrará el costo {{ c.cambio.costo_adquisicion }} (sin IVA) para «{{ c.nombre }}»{{ c.cambio.procedencia ? ' con procedencia «' + c.cambio.procedencia + '»' : '' }}.</p>
+      <div class="acciones"><button class="boton secundario" type="button" [disabled]="ocupado()" (click)="cancelarCosto(confirmacionCosto)">Volver a editar</button><button class="boton" type="button" [disabled]="ocupado()" (click)="guardarCosto(confirmacionCosto, formularioCosto)">{{ ocupado() ? 'Guardando…' : 'Confirmar y registrar' }}</button></div>
+    }
+  </dialog>
+</section>
