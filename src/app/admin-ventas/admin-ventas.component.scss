@@ -35,4 +35,7 @@ button:disabled, input:disabled, select:disabled { opacity: .6; cursor: not-allo
 dialog { width: min(520px, calc(100% - 2rem)); padding: 1.5rem; border: 1px solid var(--borde); border-radius: 12px; color: var(--texto); }
 dialog::backdrop { background: #15263899; }
 dialog h2 { margin: 0 0 1rem; }
+textarea { width: 100%; min-width: 0; padding: .6rem .7rem; border: 1px solid #8794a6; border-radius: 8px; background: #fff; color: var(--texto); font: inherit; }
+textarea:disabled { opacity: .6; cursor: not-allowed; }
+.advertencias { margin: .6rem 0; padding: .6rem .6rem .6rem 1.6rem; background: #fff4e0; border-left: 4px solid #b26a00; border-radius: 4px; color: #7a4800; }
 @media (max-width: 700px) { .campos, .campos.filtros { grid-template-columns: 1fr; } }

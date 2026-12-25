@@ -106,10 +106,20 @@
         }
       }
       @if (errorDetalle()) { <p class="mensaje error" role="alert">{{ errorDetalle() }}</p> }
+      @if (errorAnulacion()) { <p class="mensaje error" role="alert">{{ errorAnulacion() }}</p> }
+      @if (resultadoAnulacion(); as a) {
+        <div class="mensaje exito" role="status">
+          <p>{{ a.idempotente ? 'La venta ya estaba anulada; el servidor no repitió la anulación ni devolvió stock otra vez.' : 'Venta anulada por el servidor.' }} N.º {{ a.numero_venta }}.</p>
+          <p>Stock devuelto: {{ a.stock_devuelto ? 'sí' : 'no' }}. La anulación no devuelve dinero: el reembolso, si corresponde, se hace manualmente fuera del sistema.</p>
+        </div>
+      }
       @if (detalle(); as d) {
         <section class="detalle" aria-label="Detalle de la venta">
           <h3>Venta {{ d.numero_venta }}</h3>
           <p class="meta">{{ fecha(d.fecha) }} · {{ etiquetaOrigen(d.origen) }} · {{ etiquetaEstado(d.estado) }} · Total: {{ d.total }}</p>
+          @if (d.estado === 'registrada') {
+            <div class="acciones alineado"><button class="boton secundario" type="button" [disabled]="ocupado()" (click)="abrirAnulacion(confirmacionAnulacion)">Anular venta</button></div>
+          }
           <div class="tabla" role="region" aria-label="Líneas de la venta" tabindex="0">
             <table>
               <thead>
@@ -126,6 +136,22 @@
       }
     </section>
   }
+
+  <dialog #confirmacionAnulacion aria-labelledby="titulo-confirmar-anulacion">
+    <h2 id="titulo-confirmar-anulacion">Anular venta</h2>
+    @if (detalle(); as d) {
+      <p>Venta {{ d.numero_venta }} · {{ etiquetaOrigen(d.origen) }} · Total: {{ d.total }}</p>
+      <ul class="advertencias">
+        <li><strong>La anulación no es reversible</strong></li>
+        <li>No devuelve dinero: el reembolso, si corresponde, se hace manualmente fuera del sistema</li>
+        <li>{{ d.origen === 'presencial' ? 'Se devolverá el stock de los productos' : 'El stock no se devuelve porque el pedido ya fue entregado' }}</li>
+      </ul>
+      <label>Motivo de la anulación <textarea name="motivo" rows="3" [attr.maxlength]="maximoMotivo" required [value]="motivo()" [disabled]="ocupado()" (input)="cambiarMotivo($event)"></textarea></label>
+      <p class="ayuda" aria-live="polite">{{ longitudMotivo() }} / {{ maximoMotivo }} caracteres</p>
+      @if (errorMotivo()) { <p class="mensaje error" role="alert">{{ errorMotivo() }}</p> }
+      <div class="acciones"><button class="boton secundario" type="button" [disabled]="ocupado()" (click)="cancelarAnulacion(confirmacionAnulacion)">Cancelar</button><button class="boton" type="button" [disabled]="ocupado()" (click)="confirmarAnulacion(confirmacionAnulacion)">{{ ocupado() ? 'Anulando…' : 'Confirmar anulación' }}</button></div>
+    }
+  </dialog>
 
   <dialog #confirmacionVenta aria-labelledby="titulo-confirmar-venta" (close)="pendiente.set(false)">
     <h2 id="titulo-confirmar-venta">Confirmar venta presencial</h2>

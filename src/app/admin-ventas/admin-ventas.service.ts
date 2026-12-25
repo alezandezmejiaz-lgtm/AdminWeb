@@ -1,4 +1,4 @@
-import { ErrorAdminApi, Paginacion, esEntero, esFechaHora, esId, esImporte, esImporteONulo, esMes, esObjeto, esPaginacion, solicitarApi } from './api-comun';
+import { ErrorAdminApi, Paginacion, esEntero, esFechaHora, esId, esImporte, esImporteONulo, esMes, esObjeto, esPaginacion, esTextoLibre, solicitarApi } from './api-comun';
 
 export type OrigenVenta = 'pedido' | 'presencial';
 export type EstadoVenta = 'registrada' | 'anulada';
@@ -11,6 +11,13 @@ export interface PaginaVentas { mes: string; datos: ResumenVenta[]; paginacion: 
 export interface LineaDetalleVenta { id_producto: string; cantidad: number; precio_unitario: string; subtotal: string; iva_monto: string | null; costo_unitario?: string | null }
 export interface DetalleVenta { id_venta: string; numero_venta: string; fecha: string; origen: OrigenVenta; estado: EstadoVenta; total: string; lineas: LineaDetalleVenta[] }
 export interface FiltrosVentas { mes: string; origen?: OrigenVenta; estado?: EstadoVenta; pagina: number; limite: number }
+export interface ResultadoAnulacion { id_venta: string; numero_venta: string; estado: 'anulada'; origen: OrigenVenta; stock_devuelto: boolean; idempotente: boolean }
+
+export const MAXIMO_MOTIVO = 255;
+
+export function esMotivoValido(motivo: string): boolean {
+  return esTextoLibre(motivo, MAXIMO_MOTIVO);
+}
 
 const esOrigen = (valor: unknown): valor is OrigenVenta => valor === 'pedido' || valor === 'presencial';
 const esEstado = (valor: unknown): valor is EstadoVenta => valor === 'registrada' || valor === 'anulada';
@@ -57,6 +64,13 @@ export class AdminVentasService {
       paginacion: { pagina: valor['paginacion'].pagina, limite: valor['paginacion'].limite, total: valor['paginacion'].total },
       total_mes: { registros: total['registros'], total: total['total'] },
     };
+  }
+
+  async anular(idVenta: string, motivo: string, clave?: string): Promise<ResultadoAnulacion> {
+    if (!esId(idVenta) || !esMotivoValido(motivo) || (clave !== undefined && !FORMATO_CLAVE.test(clave))) throw new ErrorAdminApi(400, 'entrada_invalida');
+    const valor = await solicitarApi(this.solicitar, this.token(), `/api/admin/ventas/${encodeURIComponent(idVenta)}/anulacion`, 'POST', { motivo: motivo.trim() }, clave);
+    if (!esObjeto(valor) || valor['id_venta'] !== idVenta || typeof valor['numero_venta'] !== 'string' || valor['estado'] !== 'anulada' || !esOrigen(valor['origen']) || typeof valor['stock_devuelto'] !== 'boolean' || typeof valor['idempotente'] !== 'boolean') throw new ErrorAdminApi(503, 'respuesta_invalida');
+    return { id_venta: idVenta, numero_venta: valor['numero_venta'], estado: 'anulada', origen: valor['origen'], stock_devuelto: valor['stock_devuelto'], idempotente: valor['idempotente'] };
   }
 
   async detalle(idVenta: string): Promise<DetalleVenta> {
