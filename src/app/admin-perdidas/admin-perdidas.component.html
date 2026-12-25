@@ -1,0 +1,87 @@
+<section class="perdidas" aria-labelledby="titulo-perdidas">
+  <header class="encabezado">
+    <p class="contexto">Administración / Pérdidas</p>
+    <h1 #titulo id="titulo-perdidas" tabindex="-1">Pérdidas de inventario</h1>
+    <p>La pérdida descuenta existencias y se valora con el costo registrado del producto. La autorización y validación definitivas corresponden al Backend.</p>
+  </header>
+
+  <section class="tarjeta" aria-labelledby="titulo-registrar-perdida">
+    <h2 id="titulo-registrar-perdida">Registrar pérdida</h2>
+    @if (errorRegistro()) { <p class="mensaje error" role="alert">{{ errorRegistro() }}</p> }
+    @if (resultado(); as r) {
+      <div class="mensaje exito" role="status">
+        <p>{{ r.datos.repetida ? 'El servidor devolvió una pérdida ya registrada con esta misma operación; no se duplicó.' : 'Pérdida registrada por el servidor.' }} {{ r.nombre }}: {{ r.datos.cantidad }} ({{ etiquetaCausa(r.datos.causa) }}). Existencias actuales: {{ r.datos.stock_actual }}.</p>
+        @if (r.datos.valorada) {
+          <p>Costo unitario: {{ r.datos.costo_unitario }} · Valor de la pérdida: {{ r.datos.valor_perdida }}</p>
+        }
+      </div>
+      @if (!r.datos.valorada) {
+        <p class="mensaje aviso" role="status">Pérdida sin valorar: el producto no tiene costo registrado</p>
+      }
+    }
+    @if (!productos().length) {
+      <p class="ayuda" role="status">No hay productos del catálogo disponibles.</p>
+    }
+    <form #formularioPerdida class="formulario" (submit)="prepararPerdida($event, confirmacionPerdida)">
+      <div class="campos">
+        <label class="ancha">Producto
+          <select name="producto" required [disabled]="ocupado() || !productos().length">
+            <option value="">Seleccione</option>
+            @for (p of productos(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
+          </select>
+        </label>
+        <label>Causa
+          <select name="causa" required [disabled]="ocupado()">
+            <option value="">Seleccione</option>
+            @for (c of causas; track c.valor) { <option [value]="c.valor">{{ c.etiqueta }}</option> }
+          </select>
+        </label>
+        <label>Cantidad <input name="cantidad" type="number" min="1" max="1000000" step="1" required [disabled]="ocupado()" /></label>
+        <label class="ancha">Observación (opcional) <input name="observacion" maxlength="200" [disabled]="ocupado()" /></label>
+      </div>
+      <div class="acciones"><button class="boton" type="submit" [disabled]="ocupado() || !productos().length">Revisar pérdida</button></div>
+    </form>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="titulo-lista-perdidas">
+    <h2 id="titulo-lista-perdidas">Pérdidas del mes</h2>
+    <div class="campos filtros">
+      <label>Mes <input type="month" name="mes" [value]="mes()" [disabled]="estadoLista() === 'cargando'" (change)="cambiarMes($event)" /></label>
+      <div class="acciones alineado"><button class="boton" type="button" [disabled]="estadoLista() === 'cargando'" (click)="cargarLista()">Consultar</button></div>
+    </div>
+    @if (errorLista()) { <p class="mensaje error" role="alert">{{ errorLista() }}</p> }
+    @if (estadoLista() === 'cargando') { <p role="status">Cargando pérdidas autorizadas…</p> }
+    @if (estadoLista() === 'error') { <button class="boton secundario" type="button" (click)="cargarLista()">Volver a consultar las pérdidas</button> }
+    @if (estadoLista() === 'sin_permiso') { <p class="ayuda" role="status">Su cuenta no puede consultar las pérdidas.</p> }
+    @if (lista(); as l) {
+      <p class="meta" role="status">Registros: {{ l.total_mes.registros }} · Total valorado del mes: {{ l.total_mes.valor_perdida }}</p>
+      @if (l.datos.length) {
+        <div class="tabla" role="region" aria-label="Pérdidas del mes" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Fecha</th><th scope="col">Producto</th><th scope="col">Causa</th><th scope="col">Cantidad</th><th scope="col">Costo unitario</th><th scope="col">Valor de la pérdida</th></tr></thead>
+            <tbody>
+              @for (f of l.datos; track f.id_perdida) {
+                <tr><th scope="row">{{ fecha(f.fecha) }}</th><td>{{ f.producto }}</td><td>{{ etiquetaCausa(f.causa) }}</td><td>{{ f.cantidad }}</td><td>{{ f.costo_unitario }}</td><td>{{ f.valor_perdida }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="acciones">
+          <button class="boton secundario" type="button" [disabled]="!hayAnterior() || estadoLista() === 'cargando'" (click)="cargarLista(l.paginacion.pagina - 1)">Anterior</button>
+          <span class="meta">Página {{ l.paginacion.pagina }}</span>
+          <button class="boton secundario" type="button" [disabled]="!haySiguiente() || estadoLista() === 'cargando'" (click)="cargarLista(l.paginacion.pagina + 1)">Siguiente</button>
+        </div>
+      } @else {
+        <p class="ayuda" role="status">No hay pérdidas valoradas registradas en este mes.</p>
+      }
+    }
+  </section>
+
+  <dialog #confirmacionPerdida aria-labelledby="titulo-confirmar-perdida" (close)="pendiente.set(null)">
+    <h2 id="titulo-confirmar-perdida">Confirmar pérdida</h2>
+    @if (pendiente(); as p) {
+      <p>Se descontarán {{ p.datos.cantidad }} unidades de «{{ p.nombre }}» por causa: {{ etiquetaCausa(p.datos.causa) }}{{ p.datos.observacion ? '. Observación: ' + p.datos.observacion : '' }}.</p>
+      <div class="acciones"><button class="boton secundario" type="button" [disabled]="ocupado()" (click)="cancelarPerdida(confirmacionPerdida)">Volver a editar</button><button class="boton" type="button" [disabled]="ocupado()" (click)="confirmarPerdida(confirmacionPerdida, formularioPerdida)">{{ ocupado() ? 'Registrando…' : 'Confirmar y registrar' }}</button></div>
+    }
+  </dialog>
+</section>

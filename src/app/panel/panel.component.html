@@ -96,6 +96,9 @@
           Clientes
         </button>
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'reportes' ? 'page' : null" (click)="ir('reportes')">Reportes</button>
+        <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'ventas' ? 'page' : null" (click)="ir('ventas')">Ventas</button>
+        <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'perdidas' ? 'page' : null" (click)="ir('perdidas')">Pérdidas</button>
+        <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'gastos' ? 'page' : null" (click)="ir('gastos')">Gastos de domicilio</button>
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'iva' ? 'page' : null" (click)="ir('iva')">IVA y costos</button>
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'configuracion' ? 'page' : null" (click)="ir('configuracion')">
           Configuración
@@ -130,6 +133,15 @@
         }
         @case ('configuracion') {
           <app-admin-configuracion [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+        }
+        @case ('ventas') {
+          <app-admin-ventas [token]="credencialPedidos()" [productos]="productosVenta()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+        }
+        @case ('perdidas') {
+          <app-admin-perdidas [token]="credencialPedidos()" [productos]="productosIva()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+        }
+        @case ('gastos') {
+          <app-admin-gastos [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
         }
         @case ('iva') {
           <app-admin-iva [token]="credencialPedidos()" [productos]="productosIva()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />

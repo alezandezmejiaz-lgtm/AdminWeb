@@ -15,6 +15,9 @@ import { AdminReportesComponent } from '../admin-reportes/admin-reportes.compone
 import { AdminPagosComponent } from '../admin-pagos/admin-pagos.component';
 import { AdminNotificacionesComponent } from '../admin-notificaciones/admin-notificaciones.component';
 import { AdminIvaComponent } from '../admin-iva/admin-iva.component';
+import { AdminVentasComponent } from '../admin-ventas/admin-ventas.component';
+import { AdminPerdidasComponent } from '../admin-perdidas/admin-perdidas.component';
+import { AdminGastosComponent } from '../admin-gastos/admin-gastos.component';
 import { RestablecimientoService, mensajeRestablecimiento } from './restablecimiento.service';
 
 interface Categoria {
@@ -74,7 +77,7 @@ class ErrorApi extends Error {
 
 @Component({
   selector: 'app-panel',
-  imports: [AdminCatalogComponent, AdminOrdersComponent, AdminUsuariosComponent, AdminInventarioComponent, AdminConfiguracionComponent, AdminClientesComponent, AdminDashboardComponent, AdminReportesComponent, AdminPagosComponent, AdminNotificacionesComponent, AdminIvaComponent],
+  imports: [AdminCatalogComponent, AdminOrdersComponent, AdminUsuariosComponent, AdminInventarioComponent, AdminConfiguracionComponent, AdminClientesComponent, AdminDashboardComponent, AdminReportesComponent, AdminPagosComponent, AdminNotificacionesComponent, AdminIvaComponent, AdminVentasComponent, AdminPerdidasComponent, AdminGastosComponent],
   templateUrl: './panel.component.html',
   styleUrls: ['./panel.component.scss', './acceso.scss'],
 })
@@ -85,7 +88,7 @@ export class PanelComponent {
   readonly intro = signal(typeof window !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   private readonly finIntro = setTimeout(() => this.intro.set(false), 3000);
   readonly autenticado = signal(false);
-  readonly seccion = signal<'catalogo' | 'producto' | 'categoria' | 'pedidos' | 'usuarios' | 'inventario' | 'configuracion' | 'clientes' | 'dashboard' | 'reportes' | 'pagos' | 'notificaciones' | 'iva'>(typeof window !== 'undefined' && window.location.pathname === '/iva' ? 'iva' : typeof window !== 'undefined' && window.location.pathname === '/dashboard' ? 'dashboard' : typeof window !== 'undefined' && window.location.pathname === '/reportes' ? 'reportes' : typeof window !== 'undefined' && window.location.pathname === '/pagos' ? 'pagos' : typeof window !== 'undefined' && window.location.pathname === '/notificaciones' ? 'notificaciones' : typeof window !== 'undefined' && window.location.pathname === '/usuarios' ? 'usuarios' : typeof window !== 'undefined' && window.location.pathname === '/inventario' ? 'inventario' : typeof window !== 'undefined' && window.location.pathname === '/configuracion' ? 'configuracion' : typeof window !== 'undefined' && window.location.pathname === '/clientes' ? 'clientes' : 'catalogo');
+  readonly seccion = signal<'catalogo' | 'producto' | 'categoria' | 'pedidos' | 'usuarios' | 'inventario' | 'configuracion' | 'clientes' | 'dashboard' | 'reportes' | 'pagos' | 'notificaciones' | 'iva' | 'ventas' | 'perdidas' | 'gastos'>(typeof window !== 'undefined' && window.location.pathname === '/ventas' ? 'ventas' : typeof window !== 'undefined' && window.location.pathname === '/perdidas' ? 'perdidas' : typeof window !== 'undefined' && window.location.pathname === '/gastos' ? 'gastos' : typeof window !== 'undefined' && window.location.pathname === '/iva' ? 'iva' : typeof window !== 'undefined' && window.location.pathname === '/dashboard' ? 'dashboard' : typeof window !== 'undefined' && window.location.pathname === '/reportes' ? 'reportes' : typeof window !== 'undefined' && window.location.pathname === '/pagos' ? 'pagos' : typeof window !== 'undefined' && window.location.pathname === '/notificaciones' ? 'notificaciones' : typeof window !== 'undefined' && window.location.pathname === '/usuarios' ? 'usuarios' : typeof window !== 'undefined' && window.location.pathname === '/inventario' ? 'inventario' : typeof window !== 'undefined' && window.location.pathname === '/configuracion' ? 'configuracion' : typeof window !== 'undefined' && window.location.pathname === '/clientes' ? 'clientes' : 'catalogo');
   readonly pedidoOcupado = signal(false);
   readonly noLeidasNotificaciones = signal(0);
   readonly etiquetaNotificaciones = computed(() => this.noLeidasNotificaciones() > 0 ? `Notificaciones (${this.noLeidasNotificaciones()})` : 'Notificaciones');
@@ -111,6 +114,7 @@ export class PanelComponent {
     })),
   );
   readonly productosIva = computed(() => this.productos().map((p) => ({ id: p.id, name: p.nombre })));
+  readonly productosVenta = computed(() => this.productos().filter((p) => p.activo).map((p) => ({ id: p.id, name: p.nombre, precio: typeof p.precio === 'number' ? p.precio.toFixed(2) : String(p.precio) })));
   readonly vistaCategorias = computed<AdminCategoryView[]>(() =>
     this.categorias().map((c) => ({
       id: c.id,
@@ -126,9 +130,9 @@ export class PanelComponent {
 
   readonly agotados = computed(() => this.productos().filter((p) => p.stock === 0).length);
 
-  ir(seccion: 'catalogo' | 'producto' | 'categoria' | 'pedidos' | 'usuarios' | 'inventario' | 'configuracion' | 'clientes' | 'dashboard' | 'reportes' | 'pagos' | 'notificaciones' | 'iva'): void {
+  ir(seccion: 'catalogo' | 'producto' | 'categoria' | 'pedidos' | 'usuarios' | 'inventario' | 'configuracion' | 'clientes' | 'dashboard' | 'reportes' | 'pagos' | 'notificaciones' | 'iva' | 'ventas' | 'perdidas' | 'gastos'): void {
     if (this.pedidoOcupado()) return;
-    if (typeof window !== 'undefined') window.history.pushState(null, '', seccion === 'iva' ? '/iva' : seccion === 'usuarios' ? '/usuarios' : seccion === 'inventario' ? '/inventario' : seccion === 'configuracion' ? '/configuracion' : seccion === 'clientes' ? '/clientes' : seccion === 'dashboard' ? '/dashboard' : seccion === 'reportes' ? '/reportes' : seccion === 'pagos' ? '/pagos' : seccion === 'notificaciones' ? '/notificaciones' : '/');
+    if (typeof window !== 'undefined') window.history.pushState(null, '', seccion === 'ventas' ? '/ventas' : seccion === 'perdidas' ? '/perdidas' : seccion === 'gastos' ? '/gastos' : seccion === 'iva' ? '/iva' : seccion === 'usuarios' ? '/usuarios' : seccion === 'inventario' ? '/inventario' : seccion === 'configuracion' ? '/configuracion' : seccion === 'clientes' ? '/clientes' : seccion === 'dashboard' ? '/dashboard' : seccion === 'reportes' ? '/reportes' : seccion === 'pagos' ? '/pagos' : seccion === 'notificaciones' ? '/notificaciones' : '/');
     this.seccion.set(seccion);
     this.vistaPrevia.set('');
     this.error.set('');
@@ -138,7 +142,7 @@ export class PanelComponent {
   @HostListener('window:popstate')
   alNavegar(): void {
     if (this.pedidoOcupado()) return;
-    this.seccion.set(window.location.pathname === '/iva' ? 'iva' : window.location.pathname === '/usuarios' ? 'usuarios' : window.location.pathname === '/inventario' ? 'inventario' : window.location.pathname === '/configuracion' ? 'configuracion' : window.location.pathname === '/clientes' ? 'clientes' : window.location.pathname === '/dashboard' ? 'dashboard' : window.location.pathname === '/reportes' ? 'reportes' : window.location.pathname === '/pagos' ? 'pagos' : window.location.pathname === '/notificaciones' ? 'notificaciones' : 'catalogo');
+    this.seccion.set(window.location.pathname === '/ventas' ? 'ventas' : window.location.pathname === '/perdidas' ? 'perdidas' : window.location.pathname === '/gastos' ? 'gastos' : window.location.pathname === '/iva' ? 'iva' : window.location.pathname === '/usuarios' ? 'usuarios' : window.location.pathname === '/inventario' ? 'inventario' : window.location.pathname === '/configuracion' ? 'configuracion' : window.location.pathname === '/clientes' ? 'clientes' : window.location.pathname === '/dashboard' ? 'dashboard' : window.location.pathname === '/reportes' ? 'reportes' : window.location.pathname === '/pagos' ? 'pagos' : window.location.pathname === '/notificaciones' ? 'notificaciones' : 'catalogo');
   }
 
   previsualizar(evento: Event): void {

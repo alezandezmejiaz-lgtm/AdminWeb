@@ -1,0 +1,141 @@
+<section class="ventas" aria-labelledby="titulo-ventas">
+  <header class="encabezado">
+    <p class="contexto">Administración / Ventas</p>
+    <h1 #titulo id="titulo-ventas" tabindex="-1">Ventas</h1>
+    <p>Precio final con IVA incluido. La autorización y validación definitivas corresponden al Backend.</p>
+  </header>
+
+  <nav class="pestanas" aria-label="Secciones de ventas">
+    <button type="button" class="boton secundario" [attr.aria-pressed]="pestana() === 'registrar'" [disabled]="ocupado()" (click)="elegirPestana('registrar')">Registrar venta presencial</button>
+    <button type="button" class="boton secundario" [attr.aria-pressed]="pestana() === 'mes'" [disabled]="ocupado()" (click)="elegirPestana('mes')">Ventas del mes</button>
+  </nav>
+
+  @if (pestana() === 'registrar') {
+    <section class="tarjeta" aria-labelledby="titulo-registrar">
+      <h2 id="titulo-registrar">Registrar venta presencial</h2>
+      @if (errorRegistro()) { <p class="mensaje error" role="alert">{{ errorRegistro() }}</p> }
+      @if (resultado(); as r) {
+        <div class="mensaje exito" role="status">
+          <p>{{ r.repetida ? 'El servidor devolvió una venta ya registrada con esta misma operación; no se duplicó.' : 'Venta registrada por el servidor.' }}</p>
+          <p>N.º {{ r.numero_venta }} · {{ fecha(r.fecha) }} · Total: {{ r.total }}</p>
+          <ul>
+            @for (l of r.lineas; track l.id_producto) {
+              <li>{{ nombreProducto(l.id_producto) }} × {{ l.cantidad }} a {{ l.precio_unitario }} = {{ l.subtotal }}</li>
+            }
+          </ul>
+        </div>
+      }
+      @if (!productos().length) {
+        <p class="ayuda" role="status">No hay productos activos del catálogo disponibles para vender.</p>
+      }
+      <div class="campos">
+        <label class="ancha">Producto
+          <select #producto [disabled]="ocupado() || !productos().length">
+            <option value="">Seleccione</option>
+            @for (p of productos(); track p.id) { <option [value]="p.id">{{ p.name }} ({{ p.precio }})</option> }
+          </select>
+        </label>
+        <label>Cantidad <input #cantidad type="number" min="1" max="999" step="1" value="1" [disabled]="ocupado()" /></label>
+        <div class="acciones alineado"><button class="boton secundario" type="button" [disabled]="ocupado() || !productos().length" (click)="agregar(producto.value, cantidad.value)">Agregar a la venta</button></div>
+      </div>
+
+      <form class="formulario" (submit)="prepararVenta($event, confirmacionVenta)">
+        @if (carrito().length) {
+          <div class="tabla" role="region" aria-label="Productos de la venta" tabindex="0">
+            <table>
+              <thead><tr><th scope="col">Producto</th><th scope="col">Cantidad</th><th scope="col">Precio</th><th scope="col">Subtotal</th><th scope="col">Quitar</th></tr></thead>
+              <tbody>
+                @for (l of carrito(); track l.id) {
+                  <tr><th scope="row">{{ l.nombre }}</th><td>{{ l.cantidad }}</td><td>{{ precio(l) }}</td><td>{{ subtotal(l) }}</td><td><button class="boton secundario" type="button" [disabled]="ocupado()" (click)="quitar(l.id)">Quitar</button></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="meta" role="status">Total estimado (IVA incluido): {{ totalCentimos() === null ? 'No disponible' : texto(totalCentimos()!) }}. El total definitivo lo calcula el servidor.</p>
+        } @else {
+          <p class="ayuda" role="status">La venta aún no tiene productos.</p>
+        }
+        <p class="ayuda">Método de pago: efectivo.</p>
+        <label class="casilla"><input type="checkbox" name="edad" [checked]="edadConfirmada()" [disabled]="ocupado()" (change)="cambiarEdad($event)" /> Comprobé personalmente la mayoría de edad del comprador</label>
+        <div class="acciones"><button class="boton" type="submit" [disabled]="ocupado()">Revisar venta</button></div>
+      </form>
+    </section>
+  }
+
+  @if (pestana() === 'mes') {
+    <section class="tarjeta" aria-labelledby="titulo-mes">
+      <h2 id="titulo-mes">Ventas del mes</h2>
+      <div class="campos filtros">
+        <label>Mes <input type="month" name="mes" [value]="mes()" [disabled]="estadoMes() === 'cargando'" (change)="cambiarMes($event)" /></label>
+        <label>Origen
+          <select name="origen" [value]="origen()" [disabled]="estadoMes() === 'cargando'" (change)="cambiarOrigen($event)">
+            <option value="">Todos</option><option value="pedido">Pedido</option><option value="presencial">Presencial</option>
+          </select>
+        </label>
+        <label>Estado
+          <select name="estado" [value]="estadoFiltro()" [disabled]="estadoMes() === 'cargando'" (change)="cambiarEstadoFiltro($event)">
+            <option value="">Todos</option><option value="registrada">Registrada</option><option value="anulada">Anulada</option>
+          </select>
+        </label>
+        <div class="acciones alineado"><button class="boton" type="button" [disabled]="estadoMes() === 'cargando'" (click)="consultar()">Consultar</button></div>
+      </div>
+      @if (errorMes()) { <p class="mensaje error" role="alert">{{ errorMes() }}</p> }
+      @if (estadoMes() === 'cargando') { <p role="status">Cargando ventas autorizadas…</p> }
+      @if (estadoMes() === 'error') { <button class="boton secundario" type="button" (click)="consultar()">Volver a consultar las ventas</button> }
+      @if (estadoMes() === 'sin_permiso') { <p class="ayuda" role="status">Su cuenta no puede consultar las ventas.</p> }
+      @if (listado(); as l) {
+        <p class="meta" role="status">Ventas del mes: {{ l.total_mes.registros }} · Total del mes: {{ l.total_mes.total }}</p>
+        @if (l.datos.length) {
+          <div class="tabla" role="region" aria-label="Ventas del mes" tabindex="0">
+            <table>
+              <thead><tr><th scope="col">N.º de venta</th><th scope="col">Fecha</th><th scope="col">Origen</th><th scope="col">Estado</th><th scope="col">Total</th><th scope="col">Detalle</th></tr></thead>
+              <tbody>
+                @for (v of l.datos; track v.id_venta) {
+                  <tr><th scope="row">{{ v.numero_venta }}</th><td>{{ fecha(v.fecha) }}</td><td>{{ etiquetaOrigen(v.origen) }}</td><td>{{ etiquetaEstado(v.estado) }}</td><td>{{ v.total }}</td><td><button class="boton secundario" type="button" (click)="verDetalle(v.id_venta)">Ver detalle</button></td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="acciones">
+            <button class="boton secundario" type="button" [disabled]="!hayAnterior() || estadoMes() === 'cargando'" (click)="consultar(l.paginacion.pagina - 1)">Anterior</button>
+            <span class="meta">Página {{ l.paginacion.pagina }}</span>
+            <button class="boton secundario" type="button" [disabled]="!haySiguiente() || estadoMes() === 'cargando'" (click)="consultar(l.paginacion.pagina + 1)">Siguiente</button>
+          </div>
+        } @else {
+          <p class="ayuda" role="status">No hay ventas registradas con estos filtros.</p>
+        }
+      }
+      @if (errorDetalle()) { <p class="mensaje error" role="alert">{{ errorDetalle() }}</p> }
+      @if (detalle(); as d) {
+        <section class="detalle" aria-label="Detalle de la venta">
+          <h3>Venta {{ d.numero_venta }}</h3>
+          <p class="meta">{{ fecha(d.fecha) }} · {{ etiquetaOrigen(d.origen) }} · {{ etiquetaEstado(d.estado) }} · Total: {{ d.total }}</p>
+          <div class="tabla" role="region" aria-label="Líneas de la venta" tabindex="0">
+            <table>
+              <thead>
+                <tr><th scope="col">Producto</th><th scope="col">Cantidad</th><th scope="col">Precio</th><th scope="col">Subtotal</th><th scope="col">IVA</th>@if (tieneCosto()) { <th scope="col">Costo unitario</th> }</tr>
+              </thead>
+              <tbody>
+                @for (l of d.lineas; track $index) {
+                  <tr><th scope="row">{{ nombreProducto(l.id_producto) }}</th><td>{{ l.cantidad }}</td><td>{{ l.precio_unitario }}</td><td>{{ l.subtotal }}</td><td>{{ l.iva_monto ?? 'Sin IVA registrado' }}</td>@if (tieneCosto()) { <td>{{ l.costo_unitario ?? 'Sin costo registrado' }}</td> }</tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    </section>
+  }
+
+  <dialog #confirmacionVenta aria-labelledby="titulo-confirmar-venta" (close)="pendiente.set(false)">
+    <h2 id="titulo-confirmar-venta">Confirmar venta presencial</h2>
+    @if (pendiente()) {
+      <ul>
+        @for (l of carrito(); track l.id) { <li>{{ l.nombre }} × {{ l.cantidad }} = {{ subtotal(l) }}</li> }
+      </ul>
+      <p>Total estimado (IVA incluido): {{ totalCentimos() === null ? 'No disponible' : texto(totalCentimos()!) }}. Pago en efectivo. Se descontarán las existencias.</p>
+      <p>Comprobé personalmente la mayoría de edad del comprador.</p>
+      <div class="acciones"><button class="boton secundario" type="button" [disabled]="ocupado()" (click)="cancelarVenta(confirmacionVenta)">Volver a editar</button><button class="boton" type="button" [disabled]="ocupado()" (click)="confirmarVenta(confirmacionVenta)">{{ ocupado() ? 'Registrando…' : 'Confirmar y registrar' }}</button></div>
+    }
+  </dialog>
+</section>

@@ -1,0 +1,81 @@
+<section class="gastos" aria-labelledby="titulo-gastos">
+  <header class="encabezado">
+    <p class="contexto">Administración / Gastos de domicilio</p>
+    <h1 #titulo id="titulo-gastos" tabindex="-1">Gastos de domicilio</h1>
+    <p>Gastos de combustible y transporte por mes, separados de la utilidad de productos. La autorización y validación definitivas corresponden al Backend.</p>
+  </header>
+
+  <section class="tarjeta" aria-labelledby="titulo-registrar-gasto">
+    <h2 id="titulo-registrar-gasto">Registrar gasto del mes</h2>
+    @if (errorRegistro()) { <p class="mensaje error" role="alert">{{ errorRegistro() }}</p> }
+    @if (resultado(); as r) {
+      <p class="mensaje exito" role="status">Gasto registrado por el servidor: {{ etiquetaTipo(r.tipo) }} · {{ r.monto }} · período {{ r.periodo_inicio }} a {{ r.periodo_fin }}.</p>
+    }
+    <form #formularioGasto class="formulario" (submit)="prepararGasto($event, confirmacionGasto)">
+      <div class="campos">
+        <label>Tipo
+          <select name="tipo" required [disabled]="ocupado()">
+            <option value="">Seleccione</option>
+            @for (t of tipos; track t.valor) { <option [value]="t.valor">{{ t.etiqueta }}</option> }
+          </select>
+        </label>
+        <label>Mes <input name="mes" type="month" required [value]="mesActual" [disabled]="ocupado()" /></label>
+        <label>Monto (USD) <input name="monto" inputmode="decimal" placeholder="25.50" maxlength="13" required [disabled]="ocupado()" /></label>
+        <label>Descripción (opcional) <input name="descripcion" maxlength="255" [disabled]="ocupado()" /></label>
+      </div>
+      <p class="ayuda">No se editan ni se borran: una corrección se registra como nueva entrada</p>
+      <div class="acciones"><button class="boton" type="submit" [disabled]="ocupado()">Revisar gasto</button></div>
+    </form>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="titulo-lista-gastos">
+    <h2 id="titulo-lista-gastos">Gastos del mes</h2>
+    <div class="campos filtros">
+      <label>Mes <input type="month" name="mes-lista" [value]="mes()" [disabled]="estadoLista() === 'cargando'" (change)="cambiarMes($event)" /></label>
+      <label>Tipo
+        <select name="tipo-lista" [value]="tipoFiltro()" [disabled]="estadoLista() === 'cargando'" (change)="cambiarTipo($event)">
+          <option value="">Todos</option>
+          @for (t of tipos; track t.valor) { <option [value]="t.valor">{{ t.etiqueta }}</option> }
+        </select>
+      </label>
+      <div class="acciones alineado"><button class="boton" type="button" [disabled]="estadoLista() === 'cargando'" (click)="cargarLista()">Consultar</button></div>
+    </div>
+    @if (errorLista()) { <p class="mensaje error" role="alert">{{ errorLista() }}</p> }
+    @if (estadoLista() === 'cargando') { <p role="status">Cargando gastos autorizados…</p> }
+    @if (estadoLista() === 'error') { <button class="boton secundario" type="button" (click)="cargarLista()">Volver a consultar los gastos</button> }
+    @if (estadoLista() === 'sin_permiso') { <p class="ayuda" role="status">Su cuenta no puede consultar los gastos.</p> }
+    @if (lista(); as l) {
+      <ul class="totales" aria-label="Totales por tipo">
+        @for (t of l.totales_por_tipo; track t.tipo) { <li>{{ etiquetaTipo(t.tipo) }}: {{ t.monto_total }} ({{ t.registros }} registros)</li> }
+      </ul>
+      <p class="meta" role="status">Total del mes: {{ l.total_mes }}</p>
+      @if (l.datos.length) {
+        <div class="tabla" role="region" aria-label="Gastos del mes" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Registrado</th><th scope="col">Tipo</th><th scope="col">Monto</th><th scope="col">Descripción</th></tr></thead>
+            <tbody>
+              @for (g of l.datos; track g.id_gasto) {
+                <tr><th scope="row">{{ fecha(g.fecha_registro) }}</th><td>{{ etiquetaTipo(g.tipo) }}</td><td>{{ g.monto }}</td><td>{{ g.descripcion ?? 'Sin descripción' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="acciones">
+          <button class="boton secundario" type="button" [disabled]="!hayAnterior() || estadoLista() === 'cargando'" (click)="cargarLista(l.paginacion.pagina - 1)">Anterior</button>
+          <span class="meta">Página {{ l.paginacion.pagina }}</span>
+          <button class="boton secundario" type="button" [disabled]="!haySiguiente() || estadoLista() === 'cargando'" (click)="cargarLista(l.paginacion.pagina + 1)">Siguiente</button>
+        </div>
+      } @else {
+        <p class="ayuda" role="status">No hay gastos registrados con estos filtros.</p>
+      }
+    }
+  </section>
+
+  <dialog #confirmacionGasto aria-labelledby="titulo-confirmar-gasto" (close)="pendiente.set(null)">
+    <h2 id="titulo-confirmar-gasto">Confirmar gasto</h2>
+    @if (pendiente(); as p) {
+      <p>Se registrará un gasto de {{ etiquetaTipo(p.tipo) }} por {{ p.monto }} para el mes {{ p.mes }}{{ p.descripcion ? ': ' + p.descripcion : '' }}. No se podrá editar ni borrar.</p>
+      <div class="acciones"><button class="boton secundario" type="button" [disabled]="ocupado()" (click)="cancelarGasto(confirmacionGasto)">Volver a editar</button><button class="boton" type="button" [disabled]="ocupado()" (click)="confirmarGasto(confirmacionGasto, formularioGasto)">{{ ocupado() ? 'Registrando…' : 'Confirmar y registrar' }}</button></div>
+    }
+  </dialog>
+</section>
