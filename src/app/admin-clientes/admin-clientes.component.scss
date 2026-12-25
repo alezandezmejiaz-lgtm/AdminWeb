@@ -25,5 +25,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .estado.bloqueado { background: #fff0dc; color: #873b00; }
 .alerta { padding: .75rem 1rem; border-left: 4px solid #2e7d32; background: #e8f5e9; } .alerta.error { border-color: #c62828; background: #fdebec; }
 dialog { width: min(540px, calc(100% - 2rem)); padding: 1.5rem; border: 1px solid var(--borde); border-radius: 12px; color: var(--texto); } dialog::backdrop { background: #15263899; }
+textarea { width: 100%; min-width: 0; padding: .55rem .75rem; color: var(--texto); border: 1px solid #8794a6; border-radius: 8px; background: #fff; font: inherit; } textarea:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; } textarea:disabled { opacity: .55; cursor: not-allowed; }
+.nota-actual { margin: .3rem 0 1rem; padding: .7rem .9rem; background: var(--fondo); border-left: 4px solid var(--primario); border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 800px) { .filtros, .formulario-editar, .columnas, .datos { grid-template-columns: 1fr; } }

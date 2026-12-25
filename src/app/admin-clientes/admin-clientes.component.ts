@@ -1,5 +1,5 @@
 import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { AdminClientesService, CambioCliente, ClienteDetalle, ErrorClientesApi, EstadoCliente, PaginaClientes, PaginaPedidosCliente, mensajeClientes } from './admin-clientes.service';
+import { AdminClientesService, CambioCliente, ClienteDetalle, ErrorClientesApi, EstadoCliente, MAXIMO_NOTA, PaginaClientes, PaginaPedidosCliente, esNotaValida, mensajeClientes } from './admin-clientes.service';
 
 const CONTROL = /[\u0000-\u001f\u007f]/u;
 
@@ -33,11 +33,82 @@ export class AdminClientesComponent implements OnInit {
   readonly pendientes = signal<CambioCliente | null>(null);
   readonly ultimaPagina = computed(() => Math.max(1, Math.ceil((this.pagina()?.total ?? 0) / (this.pagina()?.limite || 20))));
   readonly ultimaPaginaHistorial = computed(() => Math.max(1, Math.ceil((this.historial()?.total ?? 0) / (this.historial()?.limite || 20))));
+  readonly maximoNota = MAXIMO_NOTA;
+  readonly nota = signal('');
+  readonly longitudNota = computed(() => Array.from(this.nota()).length);
+  readonly notaOculta = signal(false);
+  readonly errorNota = signal('');
+  readonly avisoNota = signal('');
+  readonly notaPendiente = signal<string | null>(null);
   private secuenciaLista = 0;
   private secuenciaDetalle = 0;
   private secuenciaHistorial = 0;
 
   ngOnInit(): void { void this.cargarLista(); }
+
+  hayBloqueNota(actual: ClienteDetalle): boolean {
+    return !this.notaOculta() && (actual.nota_administrativa !== undefined || actual.nota_administrativa_disponible === false);
+  }
+
+  cambiarNota(evento: Event): void { this.nota.set((evento.target as HTMLTextAreaElement).value); }
+
+  prepararNota(dialogo: HTMLDialogElement, borrar = false): void {
+    const actual = this.cliente();
+    if (!actual || this.ocupado() || actual.nota_administrativa_disponible === false) return;
+    this.errorNota.set('');
+    this.avisoNota.set('');
+    const texto = borrar ? '' : this.nota().trim();
+    if (!esNotaValida(texto)) {
+      this.errorNota.set(`La nota admite hasta ${MAXIMO_NOTA} caracteres y no puede contener caracteres de control.`);
+      return;
+    }
+    if (texto === (actual.nota_administrativa ?? '')) {
+      this.avisoNota.set(borrar ? 'No hay una nota que borrar.' : 'No hay cambios para guardar.');
+      return;
+    }
+    this.notaPendiente.set(texto);
+    dialogo.showModal();
+  }
+
+  cancelarNota(dialogo: HTMLDialogElement): void {
+    if (this.ocupado()) return;
+    this.notaPendiente.set(null);
+    dialogo.close();
+  }
+
+  async confirmarNota(dialogo: HTMLDialogElement): Promise<void> {
+    const actual = this.cliente();
+    const texto = this.notaPendiente();
+    if (!actual || texto === null || this.ocupado()) return;
+    this.ocupado.set(true);
+    this.confirmando.emit(true);
+    this.errorNota.set('');
+    this.avisoNota.set('');
+    try {
+      const resultado = await this.servicio.guardarNota(actual.id_usuario, texto);
+      this.cliente.update(c => c && c.id_usuario === actual.id_usuario ? { ...c, nota_administrativa: texto === '' ? null : texto } : c);
+      this.nota.set(texto);
+      this.avisoNota.set(!resultado.cambio ? 'El servidor confirmó que la nota ya tenía ese contenido; no hubo cambios.' : texto === '' ? 'Nota borrada según el servidor.' : 'Nota guardada según el servidor.');
+      this.notaPendiente.set(null);
+      dialogo.close();
+    } catch (error) {
+      this.notaPendiente.set(null);
+      dialogo.close();
+      if (error instanceof ErrorClientesApi && error.estado === 403) {
+        this.notaOculta.set(true);
+        this.nota.set('');
+        this.cliente.update(c => c ? { ...c, nota_administrativa: undefined } : c);
+        this.errorNota.set(mensajeClientes(error));
+      } else if (error instanceof ErrorClientesApi && (error.estado === 401 || error.estado === 404)) {
+        this.fallo(error);
+      } else {
+        this.errorNota.set(mensajeClientes(error));
+      }
+    } finally {
+      this.ocupado.set(false);
+      this.confirmando.emit(false);
+    }
+  }
 
   fecha(fecha: string | null): string {
     if (!fecha) return 'Fecha no disponible';
@@ -141,6 +212,11 @@ export class AdminClientesComponent implements OnInit {
       const detalle = await this.servicio.detalle(id);
       if (n !== this.secuenciaDetalle) return;
       this.cliente.set(detalle);
+      this.nota.set(detalle.nota_administrativa ?? '');
+      this.notaOculta.set(false);
+      this.notaPendiente.set(null);
+      this.errorNota.set('');
+      this.avisoNota.set('');
       this.paginaHistorial.set(1);
       afterNextRender(() => this.tituloDetalle()?.nativeElement.focus(), { injector: this.injector });
       await this.cargarHistorial();

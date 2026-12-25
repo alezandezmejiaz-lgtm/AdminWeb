@@ -13,7 +13,14 @@ export interface ClienteResumen {
 export interface PaginaClientes { clientes: ClienteResumen[]; pagina: number; limite: number; total: number }
 export interface DireccionCliente { id_direccion: string; direccion: string; referencia: string | null; principal: boolean; tiene_ubicacion?: boolean; latitud?: string | null; longitud?: string | null }
 export interface PedidoCliente { id_pedido: string; codigo: string; estado: EstadoPedidoCliente; modalidad_entrega: 'retiro' | 'domicilio'; fecha_pedido: string | null; total: string }
-export interface ClienteDetalle extends ClienteResumen { actualizado_en: string | null; monto_total_pedidos: string; direcciones: DireccionCliente[]; pedidos_recientes: PedidoCliente[] }
+export interface ClienteDetalle extends ClienteResumen { actualizado_en: string | null; monto_total_pedidos: string; direcciones: DireccionCliente[]; pedidos_recientes: PedidoCliente[]; nota_administrativa?: string | null; nota_administrativa_disponible?: false }
+export interface ResultadoNota { id_usuario: string; cambio: boolean; longitud: number }
+export const MAXIMO_NOTA = 1000;
+
+export function esNotaValida(nota: string): boolean {
+  const limpia = nota.trim();
+  return Array.from(limpia).length <= MAXIMO_NOTA && nota.length <= MAXIMO_NOTA * 2 && !/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f]/u.test(limpia);
+}
 export interface PaginaPedidosCliente { id_usuario: string; pedidos: PedidoCliente[]; pagina: number; limite: number; total: number }
 export interface CambioCliente { nombre_completo?: string; telefono?: string }
 export interface ResultadoCliente { id_usuario: string; cambio: boolean; campos: ('nombre_completo' | 'telefono')[] }
@@ -26,7 +33,7 @@ const MENSAJES: Record<string, string> = {
   sesion_no_valida: 'La sesión terminó. Inicie sesión nuevamente.',
   sin_permiso: 'No tiene permiso para consultar o modificar clientes. El Backend ha denegado el acceso.',
   no_encontrado: 'Cliente no encontrado. Puede haber sido retirado o no pertenece al rol Usuario. Actualice el listado.',
-  entrada_invalida: 'Revise los filtros, nombre y teléfono. No se aplicaron cambios.',
+  entrada_invalida: 'Revise los filtros, nombre, teléfono o nota (hasta 1000 caracteres). No se aplicaron cambios.',
   conflicto: 'El cliente cambió durante la operación. Consulte el detalle antes de volver a intentar.',
   conflicto_concurrencia: 'Hubo un conflicto de concurrencia. Consulte el detalle antes de volver a intentar.',
   no_disponible: 'Servicio no disponible. Consulte el detalle antes de repetir una modificación; no se confirma ningún cambio.',
@@ -61,7 +68,7 @@ function pedido(valor: PedidoCliente): PedidoCliente {
 export class AdminClientesService {
   constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch) {}
 
-  private async api(ruta: string, metodo: 'GET' | 'PATCH' = 'GET', cuerpo?: CambioCliente): Promise<unknown> {
+  private async api(ruta: string, metodo: 'GET' | 'PATCH' | 'PUT' = 'GET', cuerpo?: object): Promise<unknown> {
     const respuesta = await this.solicitar(`/api/admin/clientes${ruta}`, {
       method: metodo,
       headers: { Authorization: `Bearer ${this.token()}`, 'Cache-Control': 'no-store', ...(cuerpo ? { 'Content-Type': 'application/json' } : {}) },
@@ -89,20 +96,30 @@ export class AdminClientesService {
   async detalle(id: string): Promise<ClienteDetalle> {
     if (!esId(id)) throw new ErrorClientesApi(400, 'entrada_invalida');
     const valor = await this.api(`/${encodeURIComponent(id)}`);
-    if (!esCliente(valor) || valor.id_usuario !== id || !esObjeto(valor) || !esFecha(valor['actualizado_en']) || typeof valor['monto_total_pedidos'] !== 'string' || !Array.isArray(valor['direcciones']) || !valor['direcciones'].every((d: unknown) => esObjeto(d) && esId(d['id_direccion']) && typeof d['direccion'] === 'string' && (d['referencia'] === null || typeof d['referencia'] === 'string') && typeof d['principal'] === 'boolean' && (d['tiene_ubicacion'] === undefined || typeof d['tiene_ubicacion'] === 'boolean') && (d['latitud'] === undefined || d['latitud'] === null || typeof d['latitud'] === 'string') && (d['longitud'] === undefined || d['longitud'] === null || typeof d['longitud'] === 'string')) || !Array.isArray(valor['pedidos_recientes']) || !valor['pedidos_recientes'].every(esPedido)) throw new ErrorClientesApi(503, 'respuesta_invalida');
+    if (!esCliente(valor) || valor.id_usuario !== id || !esObjeto(valor) || !esFecha(valor['actualizado_en']) || typeof valor['monto_total_pedidos'] !== 'string' || !Array.isArray(valor['direcciones']) || !valor['direcciones'].every((d: unknown) => esObjeto(d) && esId(d['id_direccion']) && typeof d['direccion'] === 'string' && (d['referencia'] === null || typeof d['referencia'] === 'string') && typeof d['principal'] === 'boolean' && (d['tiene_ubicacion'] === undefined || typeof d['tiene_ubicacion'] === 'boolean') && (d['latitud'] === undefined || d['latitud'] === null || typeof d['latitud'] === 'string') && (d['longitud'] === undefined || d['longitud'] === null || typeof d['longitud'] === 'string')) || !Array.isArray(valor['pedidos_recientes']) || !valor['pedidos_recientes'].every(esPedido) || (valor['nota_administrativa'] !== undefined && valor['nota_administrativa'] !== null && typeof valor['nota_administrativa'] !== 'string') || (valor['nota_administrativa_disponible'] !== undefined && valor['nota_administrativa_disponible'] !== false)) throw new ErrorClientesApi(503, 'respuesta_invalida');
     const detalle = valor as unknown as ClienteDetalle;
     return { ...resumen(detalle), actualizado_en: detalle.actualizado_en, monto_total_pedidos: detalle.monto_total_pedidos,
+      ...(detalle.nota_administrativa !== undefined ? { nota_administrativa: detalle.nota_administrativa } : {}),
+      ...(detalle.nota_administrativa_disponible === false ? { nota_administrativa_disponible: false as const } : {}),
       direcciones: detalle.direcciones.map(d => ({ id_direccion: d.id_direccion, direccion: d.direccion, referencia: d.referencia, principal: d.principal, ...(d.tiene_ubicacion !== undefined ? { tiene_ubicacion: d.tiene_ubicacion } : {}), ...(d.latitud !== undefined ? { latitud: d.latitud } : {}), ...(d.longitud !== undefined ? { longitud: d.longitud } : {}) })),
       pedidos_recientes: detalle.pedidos_recientes.map(pedido) };
   }
 
   async pedidos(id: string, pagina: number, limite = 20, estado?: EstadoPedidoCliente): Promise<PaginaPedidosCliente> {
-    if (!esId(id)) throw new ErrorClientesApi(400, 'entrada_invalida');
+    if (!esId(id) || (estado !== undefined && estado !== 'entregado')) throw new ErrorClientesApi(400, 'entrada_invalida');
     const params = new URLSearchParams({ pagina: String(pagina), limite: String(limite) });
     if (estado) params.set('estado', estado);
     const valor = await this.api(`/${encodeURIComponent(id)}/pedidos?${params}`);
     if (!esObjeto(valor) || valor['id_usuario'] !== id || !esPagina(valor) || !Array.isArray(valor['pedidos']) || !valor['pedidos'].every(esPedido)) throw new ErrorClientesApi(503, 'respuesta_invalida');
     return { id_usuario: id, pedidos: valor['pedidos'].map(pedido), pagina: valor['pagina'] as number, limite: valor['limite'] as number, total: valor['total'] as number };
+  }
+
+  async guardarNota(id: string, nota: string): Promise<ResultadoNota> {
+    if (!esId(id) || typeof nota !== 'string' || !esNotaValida(nota)) throw new ErrorClientesApi(400, 'entrada_invalida');
+    const texto = nota.trim();
+    const valor = await this.api(`/${encodeURIComponent(id)}/nota`, 'PUT', { nota: texto });
+    if (!esObjeto(valor) || valor['id_usuario'] !== id || typeof valor['cambio'] !== 'boolean' || !esNatural(valor['longitud']) || valor['longitud'] !== Array.from(texto).length) throw new ErrorClientesApi(503, 'respuesta_invalida');
+    return { id_usuario: id, cambio: valor['cambio'], longitud: valor['longitud'] };
   }
 
   async actualizar(id: string, cambios: CambioCliente): Promise<ResultadoCliente> {
