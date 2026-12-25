@@ -117,43 +117,69 @@
 
       @switch (seccion()) {
         @case ('dashboard') {
-          <app-admin-dashboard [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" />
+          @defer (on immediate) {
+            <app-admin-dashboard [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" />
+          }
         }
         @case ('reportes') {
-          <app-admin-reportes [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" />
+          @defer (on immediate) {
+            <app-admin-reportes [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" />
+          }
         }
         @case ('pagos') {
-          <app-admin-pagos [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          @defer (on immediate) {
+            <app-admin-pagos [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          }
         }
         @case ('notificaciones') {
-          <app-admin-notificaciones [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" (noLeidasCambio)="noLeidasNotificaciones.set($event)" />
+          @defer (on immediate) {
+            <app-admin-notificaciones [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" (noLeidasCambio)="noLeidasNotificaciones.set($event)" />
+          }
         }
         @case ('clientes') {
-          <app-admin-clientes [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          @defer (on immediate) {
+            <app-admin-clientes [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          }
         }
         @case ('configuracion') {
-          <app-admin-configuracion [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          @defer (on immediate) {
+            <app-admin-configuracion [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          }
         }
         @case ('ventas') {
-          <app-admin-ventas [token]="credencialPedidos()" [productos]="productosVenta()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          @defer (on immediate) {
+            <app-admin-ventas [token]="credencialPedidos()" [productos]="productosVenta()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          }
         }
         @case ('perdidas') {
-          <app-admin-perdidas [token]="credencialPedidos()" [productos]="productosIva()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          @defer (on immediate) {
+            <app-admin-perdidas [token]="credencialPedidos()" [productos]="productosIva()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          }
         }
         @case ('gastos') {
-          <app-admin-gastos [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          @defer (on immediate) {
+            <app-admin-gastos [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          }
         }
         @case ('iva') {
-          <app-admin-iva [token]="credencialPedidos()" [productos]="productosIva()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          @defer (on immediate) {
+            <app-admin-iva [token]="credencialPedidos()" [productos]="productosIva()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          }
         }
         @case ('inventario') {
-          <app-admin-inventario [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          @defer (on immediate) {
+            <app-admin-inventario [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          }
         }
         @case ('usuarios') {
-          <app-admin-usuarios [token]="credencialPedidos()" (sesionVencida)="sesionUsuariosVencida()" />
+          @defer (on immediate) {
+            <app-admin-usuarios [token]="credencialPedidos()" (sesionVencida)="sesionUsuariosVencida()" />
+          }
         }
         @case ('pedidos') {
-          <app-admin-orders [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          @defer (on immediate) {
+            <app-admin-orders [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          }
         }
         @case ('catalogo') {
           <div class="resumen">

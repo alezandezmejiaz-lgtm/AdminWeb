@@ -11,7 +11,7 @@ const json = (valor: object, status = 200) => new Response(JSON.stringify(valor)
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Reportes con dobles HTTP', () => {
-  it('muestra cancelados aparte, proporción en texto y vacío real; no crea botones de exportación', async () => {
+  it('muestra cancelados aparte, proporción en texto y vacío real, con un único botón de descarga CSV', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ ...cabecera, datos: estados, total: 1 })));
     const fixture = TestBed.createComponent(AdminReportesComponent);
     fixture.componentRef.setInput('token', 'ficticio');
@@ -22,8 +22,8 @@ describe('Reportes con dobles HTTP', () => {
     expect(html.querySelectorAll('tbody tr')).toHaveLength(6);
     expect(html.textContent).toContain('Cancelado');
     expect(html.textContent).toContain('100 % de los pedidos');
-    expect(html.textContent).toContain('próximamente según decisión del propietario');
-    expect(Array.from(html.querySelectorAll('button')).some(b => /exportar|descargar|ventas/i.test(b.textContent ?? ''))).toBe(false);
+    expect(html.textContent).not.toContain('próximamente');
+    expect(Array.from(html.querySelectorAll('button')).filter(b => /descargar csv/i.test(b.textContent ?? ''))).toHaveLength(1);
   });
   it('filtra instantánea y pagina; al cambiar a movimientos filtra período, producto y tipo sin reutilizar datos anteriores', async () => {
     const solicitar = vi.fn(async (url: string) => json(url.includes('/inventario?') ? inventario : url.includes('/movimientos?') ? movimientos : { ...cabecera, datos: estados, total: 1 }));

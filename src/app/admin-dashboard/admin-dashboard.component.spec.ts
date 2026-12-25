@@ -21,7 +21,8 @@ describe('Dashboard con dobles HTTP', () => {
     expect(html.textContent).toContain('Incluye cancelados');
     expect(html.textContent).toContain('Pedidos operativos');
     expect(html.textContent).toContain('PED-12');
-    expect(html.textContent).toContain('próximamente según decisión del propietario');
+    expect(html.textContent).toContain('Indicadores financieros no disponibles');
+    expect(html.textContent).not.toContain('Utilidad bruta');
     expect(html.querySelector('table caption')?.textContent).toContain('Últimos pedidos');
     expect(html.querySelector('button[type="button"]')).not.toBeNull();
     (html.querySelector('button[type="button"]') as HTMLButtonElement).click();

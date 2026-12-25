@@ -1,13 +1,20 @@
 <section class="reportes" aria-labelledby="titulo-reportes">
-  <header><h1 id="titulo-reportes">Reportes</h1><p>Consultas autorizadas de pedidos e inventario. Los filtros se aplican al consultar.</p></header>
+  <header><h1 id="titulo-reportes">Reportes</h1><p>Consultas autorizadas de pedidos, inventario y finanzas. Los filtros se aplican al consultar.</p></header>
   <nav class="vistas" aria-label="Tipos de reportes">
     <button type="button" [attr.aria-current]="seccion() === 'pedidos' ? 'page' : null" (click)="seleccionar('pedidos')">Pedidos por estado</button>
     <button type="button" [attr.aria-current]="seccion() === 'inventario' ? 'page' : null" (click)="seleccionar('inventario')">Inventario actual</button>
     <button type="button" [attr.aria-current]="seccion() === 'movimientos' ? 'page' : null" (click)="seleccionar('movimientos')">Movimientos</button>
+    <button type="button" [attr.aria-current]="seccion() === 'ventas' ? 'page' : null" (click)="seleccionar('ventas')">Ventas</button>
+    <button type="button" [attr.aria-current]="seccion() === 'productos' ? 'page' : null" (click)="seleccionar('productos')">Productos vendidos</button>
+    <button type="button" [attr.aria-current]="seccion() === 'utilidades' ? 'page' : null" (click)="seleccionar('utilidades')">Utilidades</button>
+    <button type="button" [attr.aria-current]="seccion() === 'iva' ? 'page' : null" (click)="seleccionar('iva')">IVA</button>
+    <button type="button" [attr.aria-current]="seccion() === 'perdidas' ? 'page' : null" (click)="seleccionar('perdidas')">Pérdidas</button>
+    <button type="button" [attr.aria-current]="seccion() === 'domicilios' ? 'page' : null" (click)="seleccionar('domicilios')">Domicilios</button>
   </nav>
   @if (seccion() === 'pedidos') {
     <section aria-labelledby="titulo-estados"><h2 id="titulo-estados">Pedidos por estado actual</h2><p>Pedidos recibidos en el período, clasificados por su estado actual; cancelados por separado.</p>
       <form class="filtros" (submit)="aplicarPeriodo($event)"><label>Desde (incluido)<input name="desde" type="date" [value]="periodo().desde" required /></label><label>Hasta (excluido)<input name="hasta" type="date" [value]="periodo().hasta" required /></label><button type="submit" [disabled]="estado() === 'cargando'">Aplicar período</button></form>
+      <ng-container *ngTemplateOutlet="csv" />
       @if (pedidos(); as r) {
         <p class="corte">Del {{ r.periodo.desde }} al {{ r.periodo.hasta }} (excluido) · {{ r.zona }} · {{ fecha(r.actualizado_en) }}</p>
         <p><strong>Total recibido: {{ r.total }}</strong> (incluye cancelados)</p>
@@ -21,6 +28,7 @@
   @if (seccion() === 'inventario') {
     <section aria-labelledby="titulo-inventario"><h2 id="titulo-inventario">Inventario actual</h2><p>Instantánea de existencias, no histórico del período.</p>
       <form class="filtros" (submit)="aplicarInventario($event)"><label>Clasificación<select name="estado" [value]="inventarioFiltro().estado ?? ''"><option value="">Todas</option><option value="agotado">Agotado</option><option value="bajo_minimo">Bajo mínimo</option><option value="disponible">Disponible</option></select></label><label>ID de producto<input name="producto" type="text" inputmode="numeric" pattern="[1-9][0-9]*" [value]="inventarioFiltro().producto ?? ''" /></label><button type="submit" [disabled]="estado() === 'cargando'">Aplicar filtros</button></form>
+      <ng-container *ngTemplateOutlet="csv" />
       @if (inventario(); as r) {
         <p class="corte">Instantánea · {{ r.zona }} · {{ fecha(r.actualizado_en) }}</p>
         @if (r.datos.length) { <div class="tarjeta desborde" role="region" aria-label="Tabla de inventario" tabindex="0"><table><caption>Inventario actual de productos</caption><thead><tr><th scope="col">Producto</th><th scope="col">Activo</th><th scope="col">Stock actual</th><th scope="col">Mínimo</th><th scope="col">Clasificación</th></tr></thead><tbody>@for (fila of r.datos; track fila.id_producto) { <tr><th scope="row">{{ fila.nombre }} · {{ fila.id_producto }}</th><td>{{ fila.activo ? 'Sí' : 'No' }}</td><td>{{ fila.stock_actual }}</td><td>{{ fila.stock_minimo }}</td><td>{{ nombresEstado[fila.estado] }}</td></tr> }</tbody></table></div> }
@@ -32,6 +40,7 @@
   @if (seccion() === 'movimientos') {
     <section aria-labelledby="titulo-movimientos"><h2 id="titulo-movimientos">Movimientos de inventario</h2><p>Los tipos venta y reversión describen cambios de stock; no representan ingresos ni ventas cobradas.</p>
       <form class="filtros" (submit)="aplicarMovimientos($event)"><label>Desde (incluido)<input name="desde" type="date" [value]="movimientosFiltro().desde" required /></label><label>Hasta (excluido)<input name="hasta" type="date" [value]="movimientosFiltro().hasta" required /></label><label>ID de producto<input name="producto" type="text" inputmode="numeric" pattern="[1-9][0-9]*" [value]="movimientosFiltro().producto ?? ''" /></label><label>Tipo<select name="tipo" [value]="movimientosFiltro().tipo ?? ''"><option value="">Todos</option><option value="entrada">Entrada</option><option value="salida">Salida</option><option value="ajuste">Ajuste</option><option value="venta">Venta (stock)</option><option value="reversion">Reversión (stock)</option></select></label><button type="submit" [disabled]="estado() === 'cargando'">Aplicar filtros</button></form>
+      <ng-container *ngTemplateOutlet="csv" />
       @if (movimientos(); as r) {
         <p class="corte">Del {{ r.periodo.desde }} al {{ r.periodo.hasta }} (excluido) · {{ r.zona }} · {{ fecha(r.actualizado_en) }}</p>
         @if (r.datos.length) { <div class="tarjeta desborde" role="region" aria-label="Tabla de movimientos" tabindex="0"><table><caption>Movimientos del período</caption><thead><tr><th scope="col">Movimiento</th><th scope="col">Fecha</th><th scope="col">Producto</th><th scope="col">Tipo</th><th scope="col">Variación</th><th scope="col">Referencia</th></tr></thead><tbody>@for (fila of r.datos; track fila.id_movimiento) { <tr><th scope="row">{{ fila.id_movimiento }}</th><td>{{ fecha(fila.fecha) }}</td><td>{{ fila.nombre }} · {{ fila.id_producto }}</td><td>{{ nombresTipo[fila.tipo] }}</td><td>{{ fila.cantidad_cambio > 0 ? '+' : '' }}{{ fila.cantidad_cambio }}</td><td>{{ fila.referencia_tipo ?? 'Sin referencia' }} @if (fila.referencia_id) { · {{ fila.referencia_id }} }</td></tr> }</tbody></table></div> }
@@ -40,8 +49,142 @@
       }
     </section>
   }
+  @if (seccion() === 'ventas') {
+    <section aria-labelledby="titulo-ventas"><h2 id="titulo-ventas">Ventas</h2><p>Importes en USD con IVA incluido; las ventas anuladas no se cuentan. Es el importe de ventas registradas, no dinero cobrado.</p>
+      <form class="filtros" (submit)="aplicarFinanciero($event)"><label>Desde (incluido)<input name="desde" type="date" [value]="ventasFiltro().desde" required /></label><label>Hasta (excluido)<input name="hasta" type="date" [value]="ventasFiltro().hasta" required /></label><label>Agrupación<select name="agrupacion" [value]="ventasFiltro().agrupacion"><option value="dia">Día</option><option value="semana">Semana (desde el lunes)</option><option value="mes">Mes</option></select></label><button type="submit" [disabled]="estado() === 'cargando'">Aplicar filtros</button></form>
+      <ng-container *ngTemplateOutlet="csv" />
+      @if (ventas(); as r) {
+        <p class="corte">Del {{ r.periodo.desde }} al {{ r.periodo.hasta }} (excluido) · {{ r.zona }} · {{ fecha(r.actualizado_en) }}</p>
+        <p class="nota">Utilidad bruta = ingresos sin IVA menos costo histórico; no incluye luz, refrigeración ni servicios básicos</p>
+        <p class="nota">Líneas sin costo o sin IVA no entran en la utilidad</p>
+        <p><strong>Total vendido: USD {{ r.totales.total_vendido }}</strong> · {{ r.totales.cantidad_ventas }} ventas · Utilidad bruta: USD {{ r.totales.utilidad_bruta }} · sin_costo: {{ r.totales.lineas_sin_costo }} líneas · sin_iva: {{ r.totales.lineas_sin_iva }} líneas</p>
+        @if (r.datos.length) {
+          <ng-container *ngTemplateOutlet="grafico; context: { titulo: 'Total vendido por período (USD)', barras: barrasVentas() }" />
+          <div class="tarjeta desborde" role="region" aria-label="Tabla de ventas por período" tabindex="0"><table><caption>Ventas por período ({{ nombresAgrupacion[r.agrupacion] }})</caption><thead><tr><th scope="col">Período</th><th scope="col">Ventas</th><th scope="col">Total vendido</th><th scope="col">Base sin IVA</th><th scope="col">IVA</th><th scope="col">Costo</th><th scope="col">Utilidad bruta</th><th scope="col">Líneas sin costo</th><th scope="col">Líneas sin IVA</th></tr></thead>
+            <tbody>@for (fila of r.datos; track fila.periodo) { <tr><th scope="row">{{ fila.periodo }}</th><td>{{ fila.cantidad_ventas }}</td><td>{{ fila.total_vendido }}</td><td>{{ fila.base }}</td><td>{{ fila.iva }}</td><td>{{ fila.costo }}</td><td>{{ fila.utilidad_bruta }}</td><td>{{ fila.lineas_sin_costo }}</td><td>{{ fila.lineas_sin_iva }}</td></tr> }</tbody>
+            <tfoot><tr><th scope="row">Totales</th><td>{{ r.totales.cantidad_ventas }}</td><td>{{ r.totales.total_vendido }}</td><td>{{ r.totales.base }}</td><td>{{ r.totales.iva }}</td><td>{{ r.totales.costo }}</td><td>{{ r.totales.utilidad_bruta }}</td><td>{{ r.totales.lineas_sin_costo }}</td><td>{{ r.totales.lineas_sin_iva }}</td></tr></tfoot></table></div>
+        } @else { <p>No hay ventas registradas en el período.</p> }
+        <h3>Ventas locales frente a digitales</h3>
+        <ng-container *ngTemplateOutlet="grafico; context: { titulo: 'Total vendido por canal (USD)', barras: barrasCanal() }" />
+        <div class="tarjeta desborde" role="region" aria-label="Tabla de ventas por canal" tabindex="0"><table><caption>Ventas locales frente a digitales</caption><thead><tr><th scope="col">Canal</th><th scope="col">Ventas</th><th scope="col">Total vendido</th></tr></thead>
+          <tbody>@for (fila of r.por_canal; track fila.canal) { <tr><th scope="row">{{ nombresCanal[fila.canal] }}</th><td>{{ fila.cantidad_ventas }}</td><td>{{ fila.total_vendido }}</td></tr> }</tbody></table></div>
+        <div class="tarjeta desborde" role="region" aria-label="Tabla de ventas por método de pago" tabindex="0"><table><caption>Efectivo frente a banca móvil</caption><thead><tr><th scope="col">Método de pago</th><th scope="col">Ventas</th><th scope="col">Total vendido</th></tr></thead>
+          <tbody>@for (fila of r.por_metodo_pago; track fila.metodo) { <tr><th scope="row">{{ nombresMetodo[fila.metodo] }}</th><td>{{ fila.cantidad_ventas }}</td><td>{{ fila.total_vendido }}</td></tr> }</tbody></table></div>
+      }
+    </section>
+  }
+  @if (seccion() === 'productos') {
+    <section aria-labelledby="titulo-productos"><h2 id="titulo-productos">Productos vendidos</h2><p>Unidades vendidas por producto en el período; el orden «menos vendidos» incluye productos con 0 unidades.</p>
+      <form class="filtros" (submit)="aplicarFinanciero($event)"><label>Desde (incluido)<input name="desde" type="date" [value]="productosFiltro().desde" required /></label><label>Hasta (excluido)<input name="hasta" type="date" [value]="productosFiltro().hasta" required /></label><label>Orden<select name="orden" [value]="productosFiltro().orden"><option value="mas">Más vendidos</option><option value="menos">Menos vendidos</option></select></label><label>Cantidad de productos (1 a 50)<input name="limite" type="number" min="1" max="50" step="1" [value]="productosFiltro().limite" required /></label><button type="submit" [disabled]="estado() === 'cargando'">Aplicar filtros</button></form>
+      <ng-container *ngTemplateOutlet="csv" />
+      @if (productos(); as r) {
+        <p class="corte">Del {{ r.periodo.desde }} al {{ r.periodo.hasta }} (excluido) · {{ r.zona }} · {{ fecha(r.actualizado_en) }}</p>
+        <p class="nota">Utilidad bruta = ingresos sin IVA menos costo histórico; no incluye luz, refrigeración ni servicios básicos</p>
+        @if (r.datos.length) {
+          <ng-container *ngTemplateOutlet="grafico; context: { titulo: 'Unidades vendidas por producto', barras: barrasProductos() }" />
+          <div class="tarjeta desborde" role="region" aria-label="Tabla de productos vendidos" tabindex="0"><table><caption>{{ r.orden === 'mas' ? 'Productos más vendidos' : 'Productos menos vendidos' }}</caption><thead><tr><th scope="col">Producto</th><th scope="col">Unidades</th><th scope="col">Total vendido</th><th scope="col">Base sin IVA</th><th scope="col">Costo</th><th scope="col">Utilidad bruta</th><th scope="col">Utilidad por unidad</th></tr></thead>
+            <tbody>@for (fila of r.datos; track fila.id_producto) { <tr><th scope="row">{{ fila.nombre }} · {{ fila.id_producto }}</th><td>{{ fila.unidades }}</td><td>{{ fila.total }}</td><td>{{ fila.base }}</td><td>{{ fila.costo }}</td><td>{{ fila.utilidad_bruta }}</td><td>{{ fila.utilidad_por_unidad ?? 'No disponible' }}</td></tr> }</tbody></table></div>
+        } @else { <p>No hay productos vendidos en el período.</p> }
+      }
+    </section>
+  }
+  @if (seccion() === 'utilidades') {
+    <section aria-labelledby="titulo-utilidades"><h2 id="titulo-utilidades">Utilidades</h2><p>Utilidad bruta de productos por período y por producto. Los ingresos de domicilio se muestran aparte de la utilidad de productos.</p>
+      <form class="filtros" (submit)="aplicarFinanciero($event)"><label>Desde (incluido)<input name="desde" type="date" [value]="utilidadesFiltro().desde" required /></label><label>Hasta (excluido)<input name="hasta" type="date" [value]="utilidadesFiltro().hasta" required /></label><label>Agrupación<select name="agrupacion" [value]="utilidadesFiltro().agrupacion"><option value="dia">Día</option><option value="semana">Semana (desde el lunes)</option><option value="mes">Mes</option></select></label><label>Productos a mostrar (1 a 50)<input name="limite" type="number" min="1" max="50" step="1" [value]="utilidadesFiltro().limite" required /></label><button type="submit" [disabled]="estado() === 'cargando'">Aplicar filtros</button></form>
+      <ng-container *ngTemplateOutlet="csv" />
+      @if (utilidades(); as r) {
+        <p class="corte">Del {{ r.periodo.desde }} al {{ r.periodo.hasta }} (excluido) · {{ r.zona }} · {{ fecha(r.actualizado_en) }}</p>
+        <p class="nota">Utilidad bruta = ingresos sin IVA menos costo histórico; no incluye luz, refrigeración ni servicios básicos</p>
+        <p class="nota">Líneas sin costo o sin IVA no entran en la utilidad</p>
+        <p><strong>Utilidad bruta del período: USD {{ r.totales.utilidad_bruta }}</strong> · Base valorada: USD {{ r.totales.base }} · Costo: USD {{ r.totales.costo }} · sin_costo: {{ r.totales.lineas_sin_costo }} líneas · sin_iva: {{ r.totales.lineas_sin_iva }} líneas</p>
+        @if (r.por_periodo.length) {
+          <ng-container *ngTemplateOutlet="grafico; context: { titulo: 'Utilidad bruta por período (USD)', barras: barrasUtilidades() }" />
+          <div class="tarjeta desborde" role="region" aria-label="Tabla de utilidad por período" tabindex="0"><table><caption>Utilidad bruta por período ({{ nombresAgrupacion[r.agrupacion] }})</caption><thead><tr><th scope="col">Período</th><th scope="col">Unidades valoradas</th><th scope="col">Base</th><th scope="col">Costo</th><th scope="col">Utilidad bruta</th><th scope="col">Utilidad por unidad</th><th scope="col">Líneas sin costo</th><th scope="col">Líneas sin IVA</th></tr></thead>
+            <tbody>@for (fila of r.por_periodo; track fila.periodo) { <tr><th scope="row">{{ fila.periodo }}</th><td>{{ fila.unidades }}</td><td>{{ fila.base }}</td><td>{{ fila.costo }}</td><td>{{ fila.utilidad_bruta }}</td><td>{{ fila.utilidad_por_unidad ?? 'No disponible' }}</td><td>{{ fila.lineas_sin_costo }}</td><td>{{ fila.lineas_sin_iva }}</td></tr> }</tbody></table></div>
+        } @else { <p>No hay utilidades registradas en el período.</p> }
+        @if (r.por_producto.length) {
+          <div class="tarjeta desborde" role="region" aria-label="Tabla de utilidad por producto" tabindex="0"><table><caption>Utilidad bruta por producto</caption><thead><tr><th scope="col">Producto</th><th scope="col">Unidades valoradas</th><th scope="col">Base</th><th scope="col">Costo</th><th scope="col">Utilidad bruta</th><th scope="col">Utilidad por unidad</th><th scope="col">Líneas sin costo</th><th scope="col">Líneas sin IVA</th></tr></thead>
+            <tbody>@for (fila of r.por_producto; track fila.id_producto) { <tr><th scope="row">{{ fila.nombre }} · {{ fila.id_producto }}</th><td>{{ fila.unidades }}</td><td>{{ fila.base }}</td><td>{{ fila.costo }}</td><td>{{ fila.utilidad_bruta }}</td><td>{{ fila.utilidad_por_unidad ?? 'No disponible' }}</td><td>{{ fila.lineas_sin_costo }}</td><td>{{ fila.lineas_sin_iva }}</td></tr> }</tbody></table></div>
+        }
+      }
+    </section>
+  }
+  @if (seccion() === 'iva') {
+    <section aria-labelledby="titulo-iva-reporte"><h2 id="titulo-iva-reporte">IVA</h2><p>Base e IVA incluido en las ventas del período, por tarifa. Las líneas sin IVA registrado se informan aparte.</p>
+      <form class="filtros" (submit)="aplicarFinanciero($event)"><label>Desde (incluido)<input name="desde" type="date" [value]="ivaFiltro().desde" required /></label><label>Hasta (excluido)<input name="hasta" type="date" [value]="ivaFiltro().hasta" required /></label><button type="submit" [disabled]="estado() === 'cargando'">Aplicar período</button></form>
+      <ng-container *ngTemplateOutlet="csv" />
+      @if (iva(); as r) {
+        <p class="corte">Del {{ r.periodo.desde }} al {{ r.periodo.hasta }} (excluido) · {{ r.zona }} · {{ fecha(r.actualizado_en) }}</p>
+        <p class="nota">Líneas sin costo o sin IVA no entran en la utilidad</p>
+        <p><strong>IVA del período: USD {{ r.totales.iva }}</strong> · Base: USD {{ r.totales.base }} · Total vendido con IVA: USD {{ r.totales.total_vendido }}</p>
+        <p>sin_iva: {{ r.sin_iva.lineas }} líneas por USD {{ r.sin_iva.total_vendido }} sin IVA registrado.</p>
+        @if (r.datos.length) {
+          <ng-container *ngTemplateOutlet="grafico; context: { titulo: 'IVA por tarifa (USD)', barras: barrasIva() }" />
+          <div class="tarjeta desborde" role="region" aria-label="Tabla de IVA por tarifa" tabindex="0"><table><caption>IVA por tarifa</caption><thead><tr><th scope="col">Tarifa</th><th scope="col">Base</th><th scope="col">IVA</th><th scope="col">Total vendido</th></tr></thead>
+            <tbody>@for (fila of r.datos; track fila.tarifa) { <tr><th scope="row">{{ fila.tarifa }} %</th><td>{{ fila.base }}</td><td>{{ fila.iva }}</td><td>{{ fila.total_vendido }}</td></tr> }</tbody>
+            <tfoot><tr><th scope="row">Totales</th><td>{{ r.totales.base }}</td><td>{{ r.totales.iva }}</td><td>{{ r.totales.total_vendido }}</td></tr></tfoot></table></div>
+        } @else { <p>No hay ventas con IVA registrado en el período.</p> }
+      }
+    </section>
+  }
+  @if (seccion() === 'perdidas') {
+    <section aria-labelledby="titulo-perdidas-reporte"><h2 id="titulo-perdidas-reporte">Pérdidas</h2><p>Pérdidas valoradas por causa y por producto. No son ventas y se reportan aparte de la utilidad de productos.</p>
+      <form class="filtros" (submit)="aplicarFinanciero($event)"><label>Desde (incluido)<input name="desde" type="date" [value]="perdidasFiltro().desde" required /></label><label>Hasta (excluido)<input name="hasta" type="date" [value]="perdidasFiltro().hasta" required /></label><button type="submit" [disabled]="estado() === 'cargando'">Aplicar período</button></form>
+      <ng-container *ngTemplateOutlet="csv" />
+      @if (perdidas(); as r) {
+        <p class="corte">Del {{ r.periodo.desde }} al {{ r.periodo.hasta }} (excluido) · {{ r.zona }} · {{ fecha(r.actualizado_en) }}</p>
+        <p><strong>Valor de las pérdidas: USD {{ r.totales.valor_perdida }}</strong> · {{ r.totales.registros }} registros · {{ r.totales.unidades }} unidades</p>
+        @if (r.totales.registros > 0) {
+          <ng-container *ngTemplateOutlet="grafico; context: { titulo: 'Valor de la pérdida por causa (USD)', barras: barrasPerdidas() }" />
+        } @else { <p>No hay pérdidas valoradas en el período.</p> }
+        <div class="tarjeta desborde" role="region" aria-label="Tabla de pérdidas por causa" tabindex="0"><table><caption>Pérdidas por causa</caption><thead><tr><th scope="col">Causa</th><th scope="col">Registros</th><th scope="col">Unidades</th><th scope="col">Valor de la pérdida</th></tr></thead>
+          <tbody>@for (fila of r.por_causa; track fila.causa) { <tr><th scope="row">{{ nombresCausa[fila.causa] ?? fila.causa }}</th><td>{{ fila.registros }}</td><td>{{ fila.unidades }}</td><td>{{ fila.valor_perdida }}</td></tr> }</tbody>
+          <tfoot><tr><th scope="row">Totales</th><td>{{ r.totales.registros }}</td><td>{{ r.totales.unidades }}</td><td>{{ r.totales.valor_perdida }}</td></tr></tfoot></table></div>
+        @if (r.por_producto.length) {
+          <div class="tarjeta desborde" role="region" aria-label="Tabla de pérdidas por producto" tabindex="0"><table><caption>Pérdidas por producto</caption><thead><tr><th scope="col">Producto</th><th scope="col">Registros</th><th scope="col">Unidades</th><th scope="col">Valor de la pérdida</th></tr></thead>
+            <tbody>@for (fila of r.por_producto; track fila.id_producto) { <tr><th scope="row">{{ fila.nombre }} · {{ fila.id_producto }}</th><td>{{ fila.registros }}</td><td>{{ fila.unidades }}</td><td>{{ fila.valor_perdida }}</td></tr> }</tbody></table></div>
+        }
+      }
+    </section>
+  }
+  @if (seccion() === 'domicilios') {
+    <section aria-labelledby="titulo-domicilios"><h2 id="titulo-domicilios">Domicilios</h2><p>Los ingresos de domicilio se muestran aparte de la utilidad de productos</p>
+      <form class="filtros" (submit)="aplicarFinanciero($event)"><label>Mes<input name="mes" type="month" [value]="domiciliosMes()" required /></label><button type="submit" [disabled]="estado() === 'cargando'">Aplicar mes</button></form>
+      <ng-container *ngTemplateOutlet="csv" />
+      @if (domicilios(); as r) {
+        <p class="corte">Mes {{ r.mes }} (del {{ r.periodo_inicio }} al {{ r.periodo_fin }}) · {{ r.zona }} · {{ fecha(r.actualizado_en) }}</p>
+        <p><strong>Saldo del servicio: USD {{ r.saldo_servicio }}</strong> (ingresos de domicilio menos gastos; puede ser negativo)</p>
+        @if (r.pedidos_domicilio_entregados > 0 || r.total_gastos !== '0.00') {
+          <ng-container *ngTemplateOutlet="grafico; context: { titulo: 'Ingresos y gastos de domicilio (USD)', barras: barrasDomicilios() }" />
+        } @else { <p>No hay ingresos ni gastos de domicilio en el mes.</p> }
+        <div class="tarjeta desborde" role="region" aria-label="Tabla de domicilios" tabindex="0"><table><caption>Resumen de domicilios del mes</caption><thead><tr><th scope="col">Concepto</th><th scope="col">Cantidad</th><th scope="col">Monto</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Ingresos de domicilio</th><td>{{ r.pedidos_domicilio_entregados }} pedidos</td><td>{{ r.ingresos_domicilio }}</td></tr>
+            @for (g of r.gastos; track g.tipo) { <tr><th scope="row">Gastos de {{ nombresGasto[g.tipo].toLowerCase() }}</th><td>{{ g.registros }} registros</td><td>{{ g.monto }}</td></tr> }
+          </tbody>
+          <tfoot><tr><th scope="row">Total de gastos</th><td></td><td>{{ r.total_gastos }}</td></tr><tr><th scope="row">Saldo del servicio</th><td></td><td>{{ r.saldo_servicio }}</td></tr></tfoot></table></div>
+      }
+    </section>
+  }
   @if (error()) { <p role="alert" class="alerta">{{ error() }}</p> }
   @if (estado() === 'cargando') { <p role="status">Consultando reporte…</p> }
   @if (estado() === 'error') { <button type="button" (click)="cargar()">Volver a consultar</button> }
-  <p class="pendiente">Ventas, ingresos, productos más vendidos y exportaciones: próximamente según decisión del propietario.</p>
+
+  <ng-template #csv>
+    <div class="descarga">
+      <button type="button" class="secundario" [disabled]="exportando() || estado() === 'cargando'" (click)="descargarCsv()">{{ exportando() ? 'Descargando…' : 'Descargar CSV' }}</button>
+      @if (errorExportacion()) { <p role="alert" class="alerta">{{ errorExportacion() }}</p> }
+      @if (avisoExportacion()) { <p role="status">{{ avisoExportacion() }}</p> }
+    </div>
+  </ng-template>
+  <ng-template #grafico let-titulo="titulo" let-barras="barras">
+    <figure class="grafico">
+      <figcaption>{{ titulo }}</figcaption>
+      <ul>
+        @for (b of barras; track b.etiqueta) {
+          <li><span class="etiqueta">{{ b.etiqueta }}</span><span class="pista" aria-hidden="true"><span class="relleno" [class.negativo]="b.negativo" [style.width.%]="b.porcentaje"></span></span><span class="valor">{{ b.texto }}</span></li>
+        }
+      </ul>
+    </figure>
+  </ng-template>
 </section>

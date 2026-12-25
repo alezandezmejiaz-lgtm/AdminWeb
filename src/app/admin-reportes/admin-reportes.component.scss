@@ -24,3 +24,18 @@ th, td { padding: .7rem; text-align: left; border-bottom: 1px solid var(--borde)
 tr:last-child .barra span { background: var(--rojo); }
 .paginas { margin: 1rem 0; }
 .pendiente { margin-top: 2rem; }
+h3 { font-size: 1.1rem; margin: 1.5rem 0 .2rem; }
+.nota { padding: .6rem .8rem; margin: .5rem 0; color: var(--texto); background: #fff; border-left: 4px solid var(--primario); border-radius: 4px; }
+tfoot th, tfoot td { font-weight: 700; border-top: 2px solid var(--texto); }
+.descarga { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: .5rem 0 1rem; }
+.descarga p { margin: 0; }
+button.secundario { background: #fff; color: var(--primario); }
+.grafico { margin: 1rem 0; padding: 1rem; background: #fff; border: 1px solid var(--borde); border-radius: 12px; }
+.grafico figcaption { margin-bottom: .6rem; font-weight: 700; }
+.grafico ul { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; }
+.grafico li { display: grid; grid-template-columns: minmax(90px, 200px) minmax(80px, 1fr) minmax(90px, auto); align-items: center; gap: .6rem; }
+.grafico .pista { display: block; height: .8rem; background: var(--borde); border: 1px solid #8794a6; border-radius: 3px; overflow: hidden; }
+.grafico .relleno { display: block; height: 100%; background: repeating-linear-gradient(45deg, var(--primario), var(--primario) 6px, #3a4f6b 6px, #3a4f6b 9px); }
+.grafico .relleno.negativo { background: var(--rojo); }
+.grafico .valor { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+@media (max-width: 600px) { .grafico li { grid-template-columns: 1fr; } .grafico .valor { text-align: left; } }

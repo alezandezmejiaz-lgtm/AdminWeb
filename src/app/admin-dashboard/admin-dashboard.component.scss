@@ -21,5 +21,8 @@ table { width: 100%; border-collapse: collapse; min-width: 540px; font-variant-n
 caption { text-align: left; font-weight: 600; }
 th, td { padding: .7rem; text-align: left; border-bottom: 1px solid var(--borde); }
 .pendiente { margin-top: 1.5rem; }
+.finanzas h2 { margin: 1.5rem 0 0; font-size: 1.2rem; }
+.indicadores h3 { margin: 0; font-size: 1rem; }
+.nota { padding: .6rem .8rem; margin: 1rem 0; background: #fff; border-left: 4px solid var(--primario); border-radius: 4px; color: var(--texto-secundario); }
 @media (max-width: 850px) { .indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .indicadores { grid-template-columns: 1fr; } }

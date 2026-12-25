@@ -19,6 +19,20 @@
       <article><h2>Existencias bajas</h2><strong>{{ r.existencias_bajas.bajo_minimo }}</strong><p>Productos bajo mínimo · actual</p></article>
       <article><h2>Agotados</h2><strong>{{ r.existencias_bajas.agotados }}</strong><p>Productos sin existencias · actual</p></article>
     </div>
+    @if (r.finanzas; as f) {
+      <section class="finanzas" aria-labelledby="titulo-finanzas">
+        <h2 id="titulo-finanzas">Indicadores financieros del período</h2>
+        <div class="indicadores">
+          <article><h3>Ventas del período</h3><strong>USD {{ f.ventas.total_vendido }}</strong><p>{{ f.ventas.cantidad }} ventas · IVA incluido, sin domicilio</p></article>
+          <article><h3>Utilidad bruta</h3><strong>USD {{ f.utilidad_bruta }}</strong><p>Ingresos sin IVA menos costo histórico; no incluye luz, refrigeración ni servicios básicos</p></article>
+          <article><h3>IVA</h3><strong>USD {{ f.iva }}</strong><p>IVA incluido en las ventas del período</p></article>
+          <article><h3>Pérdidas valoradas</h3><strong>USD {{ f.perdidas.valor }}</strong><p>No son ventas; se reportan aparte</p></article>
+          <article><h3>Saldo de domicilios</h3><strong>USD {{ f.saldo_domicilios }}</strong><p>Ingresos de domicilio menos gastos; aparte de la utilidad de productos</p></article>
+        </div>
+      </section>
+    } @else {
+      <p class="nota" role="status">Indicadores financieros no disponibles</p>
+    }
     <section class="tarjeta" aria-labelledby="recientes"><h2 id="recientes">Pedidos recientes</h2><p>Últimos pedidos registrados; no están limitados por el período seleccionado.</p>
       @if (r.pedidos_recientes.length) {
         <div class="desborde" role="region" aria-label="Tabla de pedidos recientes" tabindex="0"><table><caption>Últimos pedidos registrados</caption><thead><tr><th scope="col">Pedido</th><th scope="col">Estado</th><th scope="col">Fecha</th><th scope="col">Total</th></tr></thead><tbody>
@@ -27,5 +41,4 @@
       } @else { <p>No hay pedidos recientes.</p> }
     </section>
   }
-  <p class="pendiente">Indicadores de ventas e ingresos: próximamente según decisión del propietario.</p>
 </section>

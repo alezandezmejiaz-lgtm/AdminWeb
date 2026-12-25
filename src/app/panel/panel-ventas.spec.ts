@@ -35,15 +35,15 @@ describe('Navegación del panel hacia Ventas, Pérdidas y Gastos de domicilio', 
     fixture.componentInstance.ir('ventas');
     fixture.detectChanges();
     expect(window.location.pathname).toBe('/ventas');
-    expect(fixture.nativeElement.querySelector('app-admin-ventas')).not.toBeNull();
+    await vi.waitFor(() => { fixture.detectChanges(); expect(fixture.nativeElement.querySelector('app-admin-ventas')).not.toBeNull(); });
     fixture.componentInstance.ir('perdidas');
     fixture.detectChanges();
     expect(window.location.pathname).toBe('/perdidas');
-    expect(fixture.nativeElement.querySelector('app-admin-perdidas')).not.toBeNull();
+    await vi.waitFor(() => { fixture.detectChanges(); expect(fixture.nativeElement.querySelector('app-admin-perdidas')).not.toBeNull(); });
     fixture.componentInstance.ir('gastos');
     fixture.detectChanges();
     expect(window.location.pathname).toBe('/gastos');
-    expect(fixture.nativeElement.querySelector('app-admin-gastos')).not.toBeNull();
+    await vi.waitFor(() => { fixture.detectChanges(); expect(fixture.nativeElement.querySelector('app-admin-gastos')).not.toBeNull(); });
   });
 
   it('vuelve al acceso ante un 401 de gastos y bloquea la navegación mientras se confirma', async () => {
