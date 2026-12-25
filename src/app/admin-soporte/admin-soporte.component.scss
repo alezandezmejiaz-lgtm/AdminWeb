@@ -1,0 +1,36 @@
+:host { display: block; }
+.soporte { display: grid; gap: 1rem; max-width: 1050px; color: var(--texto); }
+.encabezado { margin-bottom: .5rem; }
+.encabezado h1 { margin: .25rem 0; font-size: 1.9rem; }
+.encabezado p:last-child, .ayuda, .meta { color: var(--texto-secundario); }
+.contexto { margin: 0; color: var(--primario); font-size: .8rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.tarjeta { min-width: 0; margin: 0; padding: 1.3rem; background: #fff; border: 1px solid var(--borde); border-radius: 12px; }
+.tarjeta h2 { margin: 0 0 .85rem; font-size: 1.2rem; }
+.tarjeta h3 { margin: 1.2rem 0 .4rem; font-size: 1.05rem; }
+.filtros { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-bottom: 1rem; }
+.tabla { overflow-x: auto; margin: .8rem 0; }
+table { width: 100%; min-width: 560px; border-collapse: collapse; }
+caption { text-align: left; font-weight: 600; padding-bottom: .4rem; }
+th, td { padding: .6rem .7rem; border-bottom: 1px solid var(--borde); text-align: left; }
+.formulario { display: grid; gap: 1rem; }
+label { display: grid; gap: .35rem; font-weight: 600; }
+.casilla { display: flex; align-items: center; gap: .6rem; min-height: 44px; }
+input:not([type='checkbox']), select, textarea { width: 100%; min-width: 0; padding: .6rem .7rem; border: 1px solid #8794a6; border-radius: 8px; background: #fff; color: var(--texto); font: inherit; }
+input:not([type='checkbox']), select { min-height: 44px; }
+input[type='checkbox'] { width: 20px; height: 20px; flex: 0 0 20px; accent-color: var(--primario); }
+.ayuda { margin: .5rem 0 0; font-size: .91rem; line-height: 1.5; }
+.meta { margin: .5rem 0; font-size: .95rem; }
+.texto { margin: .3rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.citado { padding: .6rem .8rem; background: var(--fondo); border-left: 4px solid var(--primario); border-radius: 4px; }
+.respuestas { display: grid; gap: .8rem; margin: 0; padding-left: 1.2rem; }
+.paginas, .acciones, .acciones-estado { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: .75rem; }
+.acciones-estado { justify-content: flex-start; }
+.boton { min-height: 44px; padding: .65rem 1rem; border: 1px solid var(--primario); border-radius: 8px; background: var(--primario); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.boton.secundario { background: #fff; color: var(--primario); }
+:is(button, input, select, textarea):focus-visible, .tabla:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+button:disabled, input:disabled, select:disabled, textarea:disabled { opacity: .6; cursor: not-allowed; }
+.mensaje { padding: .8rem 1rem; border-left: 4px solid #2e7d32; border-radius: 6px; background: #e8f5e9; color: #206326; }
+.mensaje.error { border-color: #c62828; background: #fdebec; color: #a62222; }
+dialog { width: min(520px, calc(100% - 2rem)); padding: 1.5rem; border: 1px solid var(--borde); border-radius: 12px; color: var(--texto); }
+dialog::backdrop { background: #15263899; }
+dialog h2 { margin: 0 0 1rem; }

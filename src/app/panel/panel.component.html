@@ -99,6 +99,7 @@
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'ventas' ? 'page' : null" (click)="ir('ventas')">Ventas</button>
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'perdidas' ? 'page' : null" (click)="ir('perdidas')">Pérdidas</button>
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'gastos' ? 'page' : null" (click)="ir('gastos')">Gastos de domicilio</button>
+        <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'soporte' ? 'page' : null" (click)="ir('soporte')">Soporte</button>
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'iva' ? 'page' : null" (click)="ir('iva')">IVA y costos</button>
         <button type="button" [disabled]="pedidoOcupado()" [attr.aria-current]="seccion() === 'configuracion' ? 'page' : null" (click)="ir('configuracion')">
           Configuración
@@ -154,6 +155,11 @@
         @case ('perdidas') {
           @defer (on immediate) {
             <app-admin-perdidas [token]="credencialPedidos()" [productos]="productosIva()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
+          }
+        }
+        @case ('soporte') {
+          @defer (on immediate) {
+            <app-admin-soporte [token]="credencialPedidos()" (sesionVencida)="sesionPedidosVencida()" (confirmando)="pedidoOcupado.set($event)" />
           }
         }
         @case ('gastos') {
