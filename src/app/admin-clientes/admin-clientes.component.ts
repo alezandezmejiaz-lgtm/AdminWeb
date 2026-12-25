@@ -1,5 +1,5 @@
 import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { AdminClientesService, CambioCliente, ClienteDetalle, ErrorClientesApi, EstadoCliente, MAXIMO_NOTA, PaginaClientes, PaginaPedidosCliente, esNotaValida, mensajeClientes } from './admin-clientes.service';
+import { AdminClientesService, CambioCliente, ClienteDetalle, ErrorClientesApi, EstadoCliente, MAXIMO_NOTA, PaginaClientes, PaginaPedidosCliente, ResultadoVerificacionEdad, esNotaValida, mensajeClientes, mensajeVerificacionEdad } from './admin-clientes.service';
 
 const CONTROL = /[\u0000-\u001f\u007f]/u;
 
@@ -40,11 +40,60 @@ export class AdminClientesComponent implements OnInit {
   readonly errorNota = signal('');
   readonly avisoNota = signal('');
   readonly notaPendiente = signal<string | null>(null);
+  readonly confirmacionesEdad = signal<readonly [boolean, boolean, boolean]>([false, false, false]);
+  readonly confirmacionesEdadCompletas = computed(() => this.confirmacionesEdad().every(Boolean));
+  readonly errorEdad = signal('');
+  readonly resultadoEdad = signal<ResultadoVerificacionEdad | null>(null);
   private secuenciaLista = 0;
   private secuenciaDetalle = 0;
   private secuenciaHistorial = 0;
 
   ngOnInit(): void { void this.cargarLista(); }
+
+  abrirVerificacionEdad(dialogo: HTMLDialogElement): void {
+    const actual = this.cliente();
+    if (!actual || actual.estado !== 'activo' || this.ocupado()) return;
+    this.confirmacionesEdad.set([false, false, false]);
+    this.errorEdad.set('');
+    this.resultadoEdad.set(null);
+    dialogo.showModal();
+  }
+
+  cambiarConfirmacionEdad(indice: 0 | 1 | 2, evento: Event): void {
+    const marcada = (evento.target as HTMLInputElement).checked;
+    this.confirmacionesEdad.update(actual => actual.map((valor, i) => i === indice ? marcada : valor) as unknown as readonly [boolean, boolean, boolean]);
+  }
+
+  cancelarVerificacionEdad(dialogo: HTMLDialogElement): void {
+    if (this.ocupado()) return;
+    dialogo.close();
+  }
+
+  async confirmarVerificacionEdad(dialogo: HTMLDialogElement): Promise<void> {
+    const actual = this.cliente();
+    if (!actual || this.ocupado()) return;
+    if (!this.confirmacionesEdadCompletas()) {
+      this.errorEdad.set('Marque las tres confirmaciones para registrar la verificación presencial.');
+      return;
+    }
+    this.ocupado.set(true);
+    this.confirmando.emit(true);
+    this.errorEdad.set('');
+    this.resultadoEdad.set(null);
+    try {
+      const resultado = await this.servicio.verificarEdad(actual.id_usuario);
+      this.resultadoEdad.set(resultado);
+      this.confirmacionesEdad.set([false, false, false]);
+      dialogo.close();
+    } catch (error) {
+      dialogo.close();
+      if (error instanceof ErrorClientesApi && error.estado === 401) this.fallo(error);
+      else this.errorEdad.set(mensajeVerificacionEdad(error));
+    } finally {
+      this.ocupado.set(false);
+      this.confirmando.emit(false);
+    }
+  }
 
   hayBloqueNota(actual: ClienteDetalle): boolean {
     return !this.notaOculta() && (actual.nota_administrativa !== undefined || actual.nota_administrativa_disponible === false);
@@ -217,6 +266,9 @@ export class AdminClientesComponent implements OnInit {
       this.notaPendiente.set(null);
       this.errorNota.set('');
       this.avisoNota.set('');
+      this.errorEdad.set('');
+      this.resultadoEdad.set(null);
+      this.confirmacionesEdad.set([false, false, false]);
       this.paginaHistorial.set(1);
       afterNextRender(() => this.tituloDetalle()?.nativeElement.focus(), { injector: this.injector });
       await this.cargarHistorial();

@@ -40,6 +40,16 @@
         <button type="submit" class="boton" [disabled]="ocupado()">Revisar modificación</button>
       </form>
     </section>
+    <section class="tarjeta" aria-labelledby="titulo-edad">
+      <h3 id="titulo-edad">Verificación presencial de mayoría de edad</h3>
+      <p class="ayuda">Registre la verificación solo después de comprobar en persona el documento de identidad. Sin esta verificación no se aceptan pedidos reales.</p>
+      @if (errorEdad()) { <p class="alerta error" role="alert">{{ errorEdad() }}</p> }
+      @if (resultadoEdad(); as r) {
+        <p class="alerta" role="status">{{ r.nueva ? 'Verificación presencial registrada según el servidor.' : 'La verificación presencial ya estaba registrada; el servidor no escribió otra.' }}</p>
+      }
+      @if (actual.estado !== 'activo') { <p class="ayuda" role="status">Solo se puede verificar una cuenta activa.</p> }
+      <div class="acciones"><button type="button" class="boton" [disabled]="ocupado() || actual.estado !== 'activo'" (click)="abrirVerificacionEdad(confirmacionEdad)">Registrar verificación presencial de mayoría de edad</button></div>
+    </section>
     @if (hayBloqueNota(actual)) {
       <section class="tarjeta" aria-labelledby="titulo-nota">
         <h3 id="titulo-nota">Nota administrativa (interna)</h3>
@@ -100,6 +110,21 @@
     @if (notaPendiente() !== null) {
       <p>{{ notaPendiente() === '' ? 'Se borrará la nota administrativa interna de este cliente.' : 'Se guardará la nota administrativa interna de este cliente.' }} Solo la ve el personal autorizado; el cliente nunca la ve.</p>
       <div class="acciones"><button type="button" class="boton secundario" [disabled]="ocupado()" (click)="cancelarNota(confirmacionNota)">Cancelar</button><button type="button" class="boton" [disabled]="ocupado()" (click)="confirmarNota(confirmacionNota)">{{ ocupado() ? 'Guardando…' : notaPendiente() === '' ? 'Confirmar y borrar' : 'Confirmar y guardar' }}</button></div>
+    }
+  </dialog>
+  <dialog #confirmacionEdad aria-labelledby="titulo-confirmacion-edad">
+    <h2 id="titulo-confirmacion-edad">Registrar verificación presencial de mayoría de edad</h2>
+    @if (cliente(); as actual) {
+      <p>Cuenta: {{ actual.nombre_completo }} · {{ actual.id_usuario }}</p>
+      <p>Marque las tres confirmaciones bajo su responsabilidad:</p>
+      <fieldset class="confirmaciones" [disabled]="ocupado()">
+        <legend class="visualmente-oculto">Confirmaciones obligatorias</legend>
+        <label class="casilla"><input type="checkbox" name="edad-documento" [checked]="confirmacionesEdad()[0]" (change)="cambiarConfirmacionEdad(0, $event)" /> Comprobé el documento de identidad vigente de la persona</label>
+        <label class="casilla"><input type="checkbox" name="edad-mayor" [checked]="confirmacionesEdad()[1]" (change)="cambiarConfirmacionEdad(1, $event)" /> La persona es mayor de 18 años</label>
+        <label class="casilla"><input type="checkbox" name="edad-identidad" [checked]="confirmacionesEdad()[2]" (change)="cambiarConfirmacionEdad(2, $event)" /> La identidad coincide con la cuenta</label>
+      </fieldset>
+      <p class="ayuda">No se guardan copias ni datos del documento; solo queda constancia de la verificación en la auditoría</p>
+      <div class="acciones"><button type="button" class="boton secundario" [disabled]="ocupado()" (click)="cancelarVerificacionEdad(confirmacionEdad)">Cancelar</button><button type="button" class="boton" [disabled]="ocupado() || !confirmacionesEdadCompletas()" (click)="confirmarVerificacionEdad(confirmacionEdad)">{{ ocupado() ? 'Registrando…' : 'Registrar verificación' }}</button></div>
     }
   </dialog>
 </section>

@@ -15,6 +15,25 @@ export interface DireccionCliente { id_direccion: string; direccion: string; ref
 export interface PedidoCliente { id_pedido: string; codigo: string; estado: EstadoPedidoCliente; modalidad_entrega: 'retiro' | 'domicilio'; fecha_pedido: string | null; total: string }
 export interface ClienteDetalle extends ClienteResumen { actualizado_en: string | null; monto_total_pedidos: string; direcciones: DireccionCliente[]; pedidos_recientes: PedidoCliente[]; nota_administrativa?: string | null; nota_administrativa_disponible?: false }
 export interface ResultadoNota { id_usuario: string; cambio: boolean; longitud: number }
+export interface ResultadoVerificacionEdad { verificada: true; nueva: boolean }
+
+const MENSAJES_VERIFICACION: Record<string, string> = {
+  sesion_no_valida: 'La sesión terminó. Inicie sesión nuevamente.',
+  sin_permiso: 'No tiene permiso para registrar la verificación de mayoría de edad (permiso edad.verificar). El Backend denegó el acceso.',
+  entrada_invalida: 'El identificador de la cuenta no es válido. No se registró ninguna verificación.',
+  cuenta_no_encontrada: 'La cuenta no existe o no es una cuenta de cliente (rol Usuario). Un Administrador no puede verificar su propia cuenta ni la de otro Administrador.',
+  cuenta_no_activa: 'Solo se puede verificar una cuenta activa. No se registró ninguna verificación.',
+  edad_no_permitida: 'La fecha de nacimiento declarada en la cuenta no corresponde a una persona mayor de 18 años. No se registró ninguna verificación.',
+  no_disponible: 'Servicio no disponible. No se confirma ninguna verificación: consulte el cliente antes de repetir la operación.',
+  respuesta_invalida: 'No se pudo verificar la respuesta del servidor. No se confirma ninguna verificación.',
+  demasiadas_solicitudes: 'Demasiadas solicitudes. Espere antes de volver a intentar.',
+};
+
+export function mensajeVerificacionEdad(error: unknown): string {
+  return error instanceof ErrorClientesApi
+    ? MENSAJES_VERIFICACION[error.codigo] ?? 'No se pudo registrar la verificación. Consulte el cliente antes de repetir la operación.'
+    : 'No se pudo conectar con el servicio. No se confirma ninguna verificación.';
+}
 export const MAXIMO_NOTA = 1000;
 
 export function esNotaValida(nota: string): boolean {
@@ -68,8 +87,12 @@ function pedido(valor: PedidoCliente): PedidoCliente {
 export class AdminClientesService {
   constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch) {}
 
-  private async api(ruta: string, metodo: 'GET' | 'PATCH' | 'PUT' = 'GET', cuerpo?: object): Promise<unknown> {
-    const respuesta = await this.solicitar(`/api/admin/clientes${ruta}`, {
+  private api(ruta: string, metodo: 'GET' | 'PATCH' | 'PUT' = 'GET', cuerpo?: object): Promise<unknown> {
+    return this.apiAbsoluta(`/api/admin/clientes${ruta}`, metodo, cuerpo);
+  }
+
+  private async apiAbsoluta(ruta: string, metodo: 'GET' | 'PATCH' | 'PUT' | 'POST', cuerpo?: object): Promise<unknown> {
+    const respuesta = await this.solicitar(ruta, {
       method: metodo,
       headers: { Authorization: `Bearer ${this.token()}`, 'Cache-Control': 'no-store', ...(cuerpo ? { 'Content-Type': 'application/json' } : {}) },
       cache: 'no-store',
@@ -112,6 +135,13 @@ export class AdminClientesService {
     const valor = await this.api(`/${encodeURIComponent(id)}/pedidos?${params}`);
     if (!esObjeto(valor) || valor['id_usuario'] !== id || !esPagina(valor) || !Array.isArray(valor['pedidos']) || !valor['pedidos'].every(esPedido)) throw new ErrorClientesApi(503, 'respuesta_invalida');
     return { id_usuario: id, pedidos: valor['pedidos'].map(pedido), pagina: valor['pagina'] as number, limite: valor['limite'] as number, total: valor['total'] as number };
+  }
+
+  async verificarEdad(id: string): Promise<ResultadoVerificacionEdad> {
+    if (!esId(id)) throw new ErrorClientesApi(400, 'entrada_invalida');
+    const valor = await this.apiAbsoluta(`/api/admin/cuentas/${encodeURIComponent(id)}/verificacion-edad`, 'POST');
+    if (!esObjeto(valor) || valor['verificada'] !== true || typeof valor['nueva'] !== 'boolean') throw new ErrorClientesApi(503, 'respuesta_invalida');
+    return { verificada: true, nueva: valor['nueva'] };
   }
 
   async guardarNota(id: string, nota: string): Promise<ResultadoNota> {
