@@ -11,7 +11,7 @@ describe('AdminSoporteService', () => {
     const solicitar = vi.fn(async () => json(pagina));
     const servicio = new AdminSoporteService(() => 'token-ficticio', solicitar as typeof fetch);
     const resultado = await servicio.listar({ estado: 'pendiente', asignadaAMi: true, mes: '2026-01', pagina: 2, limite: 20 });
-    expect(resultado.datos[0]).toEqual({ ...fila, id_pedido: '12' });
+    expect(resultado.datos[0]).toEqual({ ...fila, id_pedido: '12', asignado: null });
     expect('cliente' in resultado.datos[0]).toBe(false);
     const [url, opciones] = solicitar.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('/api/admin/soporte/solicitudes?pagina=2&limite=20&estado=pendiente&asignada=mi&mes=2026-01');

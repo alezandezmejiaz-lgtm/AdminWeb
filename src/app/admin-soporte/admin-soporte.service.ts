@@ -1,13 +1,15 @@
 export type EstadoSoporte = 'pendiente' | 'en_atencion' | 'resuelta';
 export type DestinoEstado = 'en_atencion' | 'resuelta';
 
-export interface ResumenSolicitud { id_solicitud: string; asunto: string; estado: EstadoSoporte; fecha: string; id_pedido: string | null; cliente?: string | null }
+export interface Asignado { id_usuario: string; nombre_completo: string | null }
+export interface ResumenSolicitud { id_solicitud: string; asunto: string; estado: EstadoSoporte; fecha: string; id_pedido: string | null; asignado: Asignado | null; cliente?: string | null }
 export interface PaginaSolicitudes { datos: ResumenSolicitud[]; paginacion: { pagina: number; limite: number; total: number } }
 export interface RespuestaSolicitud { autor: 'Cliente' | 'Atención'; mensaje: string; fecha: string }
 export interface DetalleSolicitud {
   id_solicitud: string; asunto: string; descripcion: string; estado: EstadoSoporte; id_pedido: string | null;
-  fecha: string; actualizada_en: string; asignada_a_mi: boolean; cliente?: string | null; respuestas: RespuestaSolicitud[];
+  fecha: string; actualizada_en: string; asignada_a_mi: boolean; asignado: Asignado | null; cliente?: string | null; respuestas: RespuestaSolicitud[];
 }
+export interface ResultadoAsignacion { id_solicitud: string; id_asignado: string; idempotente: boolean }
 export interface ResultadoRespuesta { id_respuesta: string; estado: EstadoSoporte; fecha: string }
 export interface ResultadoEstado { id_solicitud: string; estado: DestinoEstado; idempotente: boolean }
 export interface FiltrosSoporte { estado?: EstadoSoporte; asignadaAMi?: boolean; mes?: string; pagina: number; limite: number }
@@ -28,12 +30,24 @@ const MENSAJES: Record<string, string> = {
   no_disponible: 'Servicio no disponible. Consulte la solicitud antes de repetir la operación: no se confirma ningún cambio.',
   respuesta_invalida: 'No se pudo verificar la respuesta del servidor. Consulte la solicitud antes de repetir la operación.',
   demasiadas_solicitudes: 'Demasiadas solicitudes. Espere y vuelva a intentar.',
+  asignado_no_autorizado: 'La persona elegida no puede atender solicitudes.',
+};
+
+const MENSAJES_ASIGNACION: Record<string, string> = {
+  sin_permiso: 'No tiene permiso para asignar solicitudes. El Backend denegó el acceso.',
+  solicitud_resuelta: 'La solicitud ya está resuelta y no se puede asignar.',
+  estado_cambiado: 'La solicitud cambió mientras se asignaba. Se actualizó el detalle; revíselo y vuelva a intentar.',
+  asignado_no_autorizado: 'La persona elegida no puede atender solicitudes.',
 };
 
 export function mensajeSoporte(error: unknown): string {
   return error instanceof ErrorSoporteApi
     ? MENSAJES[error.codigo] ?? 'No se pudo completar la operación. Consulte la solicitud antes de repetirla.'
     : 'No se pudo conectar con el servicio. Consulte la solicitud antes de repetir la operación.';
+}
+
+export function mensajeAsignacion(error: unknown): string {
+  return error instanceof ErrorSoporteApi && MENSAJES_ASIGNACION[error.codigo] ? MENSAJES_ASIGNACION[error.codigo] : mensajeSoporte(error);
 }
 
 export const ESTADOS_SOPORTE: readonly EstadoSoporte[] = ['pendiente', 'en_atencion', 'resuelta'];
@@ -57,8 +71,12 @@ export function esMensajeValido(valor: string): boolean {
   return limpio !== '' && Array.from(limpio).length <= MAXIMO_MENSAJE && !CONTROL.test(limpio);
 }
 
+const esAsignado = (valor: unknown): valor is Asignado => esObjeto(valor) && esId(valor['id_usuario']) && (valor['nombre_completo'] === undefined || esTextoONulo(valor['nombre_completo']));
+const esAsignadoONulo = (valor: unknown): boolean => valor === null || valor === undefined || esAsignado(valor);
+const proyectarAsignado = (valor: unknown): Asignado | null => esAsignado(valor) ? { id_usuario: valor.id_usuario, nombre_completo: valor.nombre_completo ?? null } : null;
+
 function esResumen(valor: unknown): valor is ResumenSolicitud {
-  return esObjeto(valor) && esId(valor['id_solicitud']) && typeof valor['asunto'] === 'string' && esEstado(valor['estado']) && esFecha(valor['fecha']) && esIdONulo(valor['id_pedido']) && (valor['cliente'] === undefined || esTextoONulo(valor['cliente']));
+  return esObjeto(valor) && esId(valor['id_solicitud']) && typeof valor['asunto'] === 'string' && esEstado(valor['estado']) && esFecha(valor['fecha']) && esIdONulo(valor['id_pedido']) && esAsignadoONulo(valor['asignado']) && (valor['cliente'] === undefined || esTextoONulo(valor['cliente']));
 }
 
 function esRespuesta(valor: unknown): valor is RespuestaSolicitud {
@@ -94,7 +112,7 @@ export class AdminSoporteService {
     const p = esObjeto(valor) ? valor['paginacion'] : undefined;
     if (!esObjeto(valor) || !Array.isArray(valor['datos']) || !valor['datos'].every(esResumen) || !esObjeto(p) || !Number.isSafeInteger(p['pagina']) || (p['pagina'] as number) < 1 || !Number.isSafeInteger(p['limite']) || (p['limite'] as number) < 1 || (p['limite'] as number) > 50 || !Number.isSafeInteger(p['total']) || (p['total'] as number) < 0) throw new ErrorSoporteApi(503, 'respuesta_invalida');
     return {
-      datos: valor['datos'].map(f => ({ id_solicitud: f.id_solicitud, asunto: f.asunto, estado: f.estado, fecha: f.fecha, id_pedido: f.id_pedido ?? null, ...(f.cliente !== undefined ? { cliente: f.cliente } : {}) })),
+      datos: valor['datos'].map(f => ({ id_solicitud: f.id_solicitud, asunto: f.asunto, estado: f.estado, fecha: f.fecha, id_pedido: f.id_pedido ?? null, asignado: proyectarAsignado(f.asignado), ...(f.cliente !== undefined ? { cliente: f.cliente } : {}) })),
       paginacion: { pagina: p['pagina'] as number, limite: p['limite'] as number, total: p['total'] as number },
     };
   }
@@ -103,10 +121,10 @@ export class AdminSoporteService {
     if (!esId(idSolicitud)) throw new ErrorSoporteApi(400, 'entrada_invalida');
     const valor = await this.api(`/api/admin/soporte/solicitudes/${encodeURIComponent(idSolicitud)}`, 'GET');
     const s = esObjeto(valor) ? valor['solicitud'] : undefined;
-    if (!esObjeto(s) || s['id_solicitud'] !== idSolicitud || typeof s['asunto'] !== 'string' || typeof s['descripcion'] !== 'string' || !esEstado(s['estado']) || !esIdONulo(s['id_pedido']) || !esFecha(s['fecha']) || !esFecha(s['actualizada_en']) || typeof s['asignada_a_mi'] !== 'boolean' || (s['cliente'] !== undefined && !esTextoONulo(s['cliente'])) || !Array.isArray(s['respuestas']) || !s['respuestas'].every(esRespuesta)) throw new ErrorSoporteApi(503, 'respuesta_invalida');
+    if (!esObjeto(s) || s['id_solicitud'] !== idSolicitud || typeof s['asunto'] !== 'string' || typeof s['descripcion'] !== 'string' || !esEstado(s['estado']) || !esIdONulo(s['id_pedido']) || !esFecha(s['fecha']) || !esFecha(s['actualizada_en']) || typeof s['asignada_a_mi'] !== 'boolean' || !esAsignadoONulo(s['asignado']) || (s['cliente'] !== undefined && !esTextoONulo(s['cliente'])) || !Array.isArray(s['respuestas']) || !s['respuestas'].every(esRespuesta)) throw new ErrorSoporteApi(503, 'respuesta_invalida');
     return {
       id_solicitud: idSolicitud, asunto: s['asunto'], descripcion: s['descripcion'], estado: s['estado'], id_pedido: (s['id_pedido'] as string | null | undefined) ?? null,
-      fecha: s['fecha'], actualizada_en: s['actualizada_en'], asignada_a_mi: s['asignada_a_mi'],
+      fecha: s['fecha'], actualizada_en: s['actualizada_en'], asignada_a_mi: s['asignada_a_mi'], asignado: proyectarAsignado(s['asignado']),
       ...(s['cliente'] !== undefined ? { cliente: s['cliente'] as string | null } : {}),
       respuestas: s['respuestas'].map(r => ({ autor: r.autor, mensaje: r.mensaje, fecha: r.fecha })),
     };
@@ -117,6 +135,20 @@ export class AdminSoporteService {
     const valor = await this.api(`/api/admin/soporte/solicitudes/${encodeURIComponent(idSolicitud)}/respuestas`, 'POST', { mensaje: mensaje.trim() });
     if (!esObjeto(valor) || !esId(valor['id_respuesta']) || !esEstado(valor['estado']) || !esFecha(valor['fecha'])) throw new ErrorSoporteApi(503, 'respuesta_invalida');
     return { id_respuesta: valor['id_respuesta'], estado: valor['estado'], fecha: valor['fecha'] };
+  }
+
+  async listarAsignables(): Promise<Asignado[]> {
+    const valor = await this.api('/api/admin/soporte/asignables', 'GET');
+    if (!esObjeto(valor) || !Array.isArray(valor['datos']) || !valor['datos'].every(d => esAsignado(d))) throw new ErrorSoporteApi(503, 'respuesta_invalida');
+    return valor['datos'].map(d => ({ id_usuario: d.id_usuario, nombre_completo: d.nombre_completo ?? null }));
+  }
+
+  async asignar(idSolicitud: string, idAsignado: string): Promise<ResultadoAsignacion> {
+    if (!esId(idSolicitud) || !esId(idAsignado)) throw new ErrorSoporteApi(400, 'entrada_invalida');
+    const valor = await this.api(`/api/admin/soporte/solicitudes/${encodeURIComponent(idSolicitud)}/asignacion`, 'POST', { id_asignado: idAsignado });
+    const s = esObjeto(valor) ? valor['solicitud'] : undefined;
+    if (!esObjeto(valor) || !esObjeto(s) || s['id_solicitud'] !== idSolicitud || s['id_asignado'] !== idAsignado || typeof valor['idempotente'] !== 'boolean') throw new ErrorSoporteApi(503, 'respuesta_invalida');
+    return { id_solicitud: idSolicitud, id_asignado: idAsignado, idempotente: valor['idempotente'] };
   }
 
   async cambiarEstado(idSolicitud: string, destino: DestinoEstado): Promise<ResultadoEstado> {

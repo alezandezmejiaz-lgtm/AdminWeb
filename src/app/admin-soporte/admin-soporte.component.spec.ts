@@ -42,7 +42,8 @@ describe('AdminSoporteComponent', () => {
     expect(texto).toContain('Pendiente');
     expect(texto).toContain('12');
     expect(texto).not.toContain('Cliente</th>');
-    expect(html.querySelectorAll('thead th')).toHaveLength(5);
+    expect(html.querySelectorAll('thead th')).toHaveLength(6);
+    expect(Array.from(html.querySelectorAll('thead th')).map(t => t.textContent)).toContain('Asignada a');
     expect(texto).not.toMatch(/@|tel[eé]fono|whatsapp/i);
     expect(texto).toContain('Asignadas a mí');
   });
@@ -110,7 +111,7 @@ describe('AdminSoporteComponent', () => {
     expect(items[0]).toContain('Primer mensaje');
     expect(items[1]).toContain('Segunda respuesta');
     const botones = Array.from(html.querySelectorAll('.acciones-estado button')).map(b => b.textContent?.trim());
-    expect(botones).toEqual(['Marcar como resuelta']);
+    expect(botones).toEqual(['Asignar a…', 'Marcar como resuelta']);
   });
 
   it('responde con confirmación previa y recarga el detalle', async () => {

@@ -26,10 +26,10 @@
         <div class="tabla" role="region" aria-label="Solicitudes de soporte" tabindex="0">
           <table>
             <caption>Solicitudes de soporte</caption>
-            <thead><tr><th scope="col">Asunto</th><th scope="col">Estado</th><th scope="col">Fecha</th><th scope="col">Pedido</th>@if (hayCliente()) { <th scope="col">Cliente</th> }<th scope="col">Detalle</th></tr></thead>
+            <thead><tr><th scope="col">Asunto</th><th scope="col">Estado</th><th scope="col">Fecha</th><th scope="col">Pedido</th><th scope="col">Asignada a</th>@if (hayCliente()) { <th scope="col">Cliente</th> }<th scope="col">Detalle</th></tr></thead>
             <tbody>
               @for (f of l.datos; track f.id_solicitud) {
-                <tr><th scope="row">{{ f.asunto }}</th><td>{{ nombresEstado[f.estado] }}</td><td>{{ fecha(f.fecha) }}</td><td>{{ f.id_pedido ?? 'Sin pedido' }}</td>@if (hayCliente()) { <td>{{ f.cliente ?? 'No disponible' }}</td> }<td><button class="boton secundario" type="button" [attr.aria-label]="'Abrir solicitud ' + f.asunto" (click)="abrir(f.id_solicitud)">Abrir</button></td></tr>
+                <tr><th scope="row">{{ f.asunto }}</th><td>{{ nombresEstado[f.estado] }}</td><td>{{ fecha(f.fecha) }}</td><td>{{ f.id_pedido ?? 'Sin pedido' }}</td><td>{{ nombreAsignado(f.asignado) }}</td>@if (hayCliente()) { <td>{{ f.cliente ?? 'No disponible' }}</td> }<td><button class="boton secundario" type="button" [attr.aria-label]="'Abrir solicitud ' + f.asunto" (click)="abrir(f.id_solicitud)">Abrir</button></td></tr>
               }
             </tbody>
           </table>
@@ -52,7 +52,7 @@
   @if (detalle(); as d) {
     <section class="tarjeta" aria-labelledby="titulo-detalle">
       <h2 #tituloDetalle id="titulo-detalle" tabindex="-1">{{ d.asunto }}</h2>
-      <p class="meta">Estado: {{ nombresEstado[d.estado] }} · Recibida: {{ fecha(d.fecha) }} · Actualizada: {{ fecha(d.actualizada_en) }} · Pedido: {{ d.id_pedido ?? 'Sin pedido' }}@if (d.cliente !== undefined) { · Cliente: {{ d.cliente ?? 'No disponible' }} } · {{ d.asignada_a_mi ? 'Asignada a mí' : 'No asignada a mí' }}</p>
+      <p class="meta">Estado: {{ nombresEstado[d.estado] }} · Recibida: {{ fecha(d.fecha) }} · Actualizada: {{ fecha(d.actualizada_en) }} · Pedido: {{ d.id_pedido ?? 'Sin pedido' }}@if (d.cliente !== undefined) { · Cliente: {{ d.cliente ?? 'No disponible' }} } · Asignada a: {{ nombreAsignado(d.asignado) }}{{ d.asignada_a_mi ? ' (usted)' : '' }}</p>
       <h3>Descripción</h3>
       <p class="texto">{{ d.descripcion }}</p>
       <h3>Respuestas</h3>
@@ -69,6 +69,7 @@
         <p class="ayuda" role="status">Una solicitud resuelta no se puede reabrir. Ya no admite respuestas ni cambios de estado.</p>
       } @else {
         <div class="acciones-estado">
+          @if (estadoAsignables() !== 'sin_permiso') { <button class="boton secundario" type="button" [disabled]="ocupado()" (click)="abrirAsignacion(confirmacionAsignacion)">Asignar a…</button> } @else { <span class="ayuda" role="status">No tiene permiso para asignar solicitudes.</span> }
           @if (d.estado === 'pendiente') { <button class="boton secundario" type="button" [disabled]="ocupado()" (click)="prepararEstado('en_atencion', confirmacionEstado)">Pasar a en atención</button> }
           @if (d.estado === 'en_atencion') { <button class="boton secundario" type="button" [disabled]="ocupado()" (click)="prepararEstado('resuelta', confirmacionEstado)">Marcar como resuelta</button> }
         </div>
@@ -90,6 +91,32 @@
       <p class="texto citado">{{ m }}</p>
       <div class="acciones"><button class="boton secundario" type="button" [disabled]="ocupado()" (click)="cancelarRespuesta(confirmacionRespuesta)">Volver a editar</button><button class="boton" type="button" [disabled]="ocupado()" (click)="confirmarRespuesta(confirmacionRespuesta)">{{ ocupado() ? 'Enviando…' : 'Confirmar y enviar' }}</button></div>
     }
+  </dialog>
+
+  <dialog #confirmacionAsignacion aria-labelledby="titulo-confirmar-asignacion" (close)="idAsignadoElegido.set('')">
+    <h2 id="titulo-confirmar-asignacion">Asignar solicitud</h2>
+    @if (detalle(); as d) {
+      <p>Solicitud: {{ d.asunto }} · Asignada a: {{ nombreAsignado(d.asignado) }}</p>
+      @if (estadoAsignables() === 'cargando') { <p role="status">Cargando las personas que pueden atender solicitudes…</p> }
+      @if (errorAsignables()) { <p class="mensaje error" role="alert">{{ errorAsignables() }}</p> }
+      @if (estadoAsignables() === 'error') { <button class="boton secundario" type="button" (click)="cargarAsignables()">Volver a consultar las personas asignables</button> }
+      @if (asignables(); as lista) {
+        @if (lista.length) {
+          <label>Asignar a
+            <select name="asignado" [value]="idAsignadoElegido()" [disabled]="ocupado()" (change)="cambiarAsignado($event)">
+              <option value="">Seleccione una persona</option>
+              @for (a of lista; track a.id_usuario) { <option [value]="a.id_usuario">{{ nombreAsignado(a) }}</option> }
+            </select>
+          </label>
+        } @else {
+          <p class="ayuda" role="status">No hay personas disponibles para atender solicitudes.</p>
+        }
+      }
+      @if (asignadoElegido(); as elegido) {
+        <p>La solicitud quedará asignada a {{ nombreAsignado(elegido) }}; no cambia su estado</p>
+      }
+    }
+    <div class="acciones"><button class="boton secundario" type="button" [disabled]="ocupado()" (click)="cancelarAsignacion(confirmacionAsignacion)">Cancelar</button><button class="boton" type="button" [disabled]="ocupado() || !asignadoElegido()" (click)="confirmarAsignacion(confirmacionAsignacion)">{{ ocupado() ? 'Asignando…' : 'Confirmar asignación' }}</button></div>
   </dialog>
 
   <dialog #confirmacionEstado aria-labelledby="titulo-confirmar-estado" (close)="estadoPendiente.set(null)">

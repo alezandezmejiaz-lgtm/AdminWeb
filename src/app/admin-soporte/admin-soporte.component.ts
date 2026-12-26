@@ -1,5 +1,5 @@
-import { Component, ElementRef, Injector, OnInit, afterNextRender, inject, input, output, signal, viewChild } from '@angular/core';
-import { AdminSoporteService, DestinoEstado, DetalleSolicitud, ErrorSoporteApi, EstadoSoporte, FiltrosSoporte, MAXIMO_MENSAJE, PaginaSolicitudes, esMensajeValido, esMesValido, mensajeSoporte } from './admin-soporte.service';
+import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { AdminSoporteService, Asignado, DestinoEstado, DetalleSolicitud, ErrorSoporteApi, EstadoSoporte, FiltrosSoporte, MAXIMO_MENSAJE, PaginaSolicitudes, esMensajeValido, esMesValido, mensajeAsignacion, mensajeSoporte } from './admin-soporte.service';
 
 @Component({
   selector: 'app-admin-soporte',
@@ -31,10 +31,89 @@ export class AdminSoporteComponent implements OnInit {
   readonly ocupado = signal(false);
   readonly mensajePendiente = signal<string | null>(null);
   readonly estadoPendiente = signal<DestinoEstado | null>(null);
+  readonly asignables = signal<Asignado[] | null>(null);
+  readonly estadoAsignables = signal<'inactivo' | 'cargando' | 'listo' | 'error' | 'sin_permiso'>('inactivo');
+  readonly errorAsignables = signal('');
+  readonly idAsignadoElegido = signal('');
+  readonly asignadoElegido = computed(() => this.asignables()?.find(a => a.id_usuario === this.idAsignadoElegido()) ?? null);
   private secuenciaLista = 0;
   private secuenciaDetalle = 0;
 
   ngOnInit(): void { void this.cargarLista(); }
+
+  nombreAsignado(asignado: Asignado | null): string {
+    return asignado === null ? 'Sin asignar' : asignado.nombre_completo ?? `Persona n.º ${asignado.id_usuario}`;
+  }
+
+  async cargarAsignables(): Promise<void> {
+    if (this.estadoAsignables() === 'cargando') return;
+    this.estadoAsignables.set('cargando');
+    this.errorAsignables.set('');
+    try {
+      this.asignables.set(await this.servicio.listarAsignables());
+      this.estadoAsignables.set('listo');
+    } catch (error) {
+      this.asignables.set(null);
+      if (error instanceof ErrorSoporteApi && error.estado === 401) {
+        this.estadoAsignables.set('inactivo');
+        this.fallo(error, 'accion');
+        return;
+      }
+      this.estadoAsignables.set(error instanceof ErrorSoporteApi && error.estado === 403 ? 'sin_permiso' : 'error');
+      this.errorAsignables.set(mensajeAsignacion(error));
+    }
+  }
+
+  abrirAsignacion(dialogo: HTMLDialogElement): void {
+    const actual = this.detalle();
+    if (!actual || actual.estado === 'resuelta' || this.ocupado() || this.estadoAsignables() === 'sin_permiso') return;
+    this.errorAccion.set('');
+    this.avisoAccion.set('');
+    this.idAsignadoElegido.set('');
+    dialogo.showModal();
+    if (this.asignables() === null && this.estadoAsignables() !== 'cargando') void this.cargarAsignables();
+  }
+
+  cambiarAsignado(evento: Event): void { this.idAsignadoElegido.set((evento.target as HTMLSelectElement).value); }
+
+  cancelarAsignacion(dialogo: HTMLDialogElement): void {
+    if (this.ocupado()) return;
+    this.idAsignadoElegido.set('');
+    dialogo.close();
+  }
+
+  async confirmarAsignacion(dialogo: HTMLDialogElement): Promise<void> {
+    const actual = this.detalle();
+    const elegido = this.asignadoElegido();
+    if (!actual || !elegido || actual.estado === 'resuelta' || this.ocupado()) return;
+    this.ocupado.set(true);
+    this.confirmando.emit(true);
+    this.errorAccion.set('');
+    this.avisoAccion.set('');
+    try {
+      const resultado = await this.servicio.asignar(actual.id_solicitud, elegido.id_usuario);
+      const nombre = this.nombreAsignado(elegido);
+      this.avisoAccion.set(resultado.idempotente ? `La solicitud ya estaba asignada a ${nombre}; el servidor no hizo cambios.` : `Solicitud asignada a ${nombre}. Su estado no cambió.`);
+      this.idAsignadoElegido.set('');
+      dialogo.close();
+      await this.abrir(actual.id_solicitud, false);
+      void this.cargarLista();
+    } catch (error) {
+      this.idAsignadoElegido.set('');
+      dialogo.close();
+      if (error instanceof ErrorSoporteApi && error.estado === 401) {
+        this.fallo(error, 'accion');
+      } else {
+        this.errorAccion.set(mensajeAsignacion(error));
+        if (error instanceof ErrorSoporteApi && error.estado === 403) this.estadoAsignables.set('sin_permiso');
+        if (error instanceof ErrorSoporteApi && error.estado === 422) this.asignables.set(null);
+        if (error instanceof ErrorSoporteApi && (error.estado === 409 || error.estado === 404)) await this.abrir(actual.id_solicitud, false);
+      }
+    } finally {
+      this.ocupado.set(false);
+      this.confirmando.emit(false);
+    }
+  }
 
   fecha(valor: string): string {
     const instante = new Date(valor);
@@ -54,6 +133,9 @@ export class AdminSoporteComponent implements OnInit {
     this.mensajePendiente.set(null);
     this.estadoPendiente.set(null);
     this.estadoDetalle.set('inactivo');
+    this.asignables.set(null);
+    this.estadoAsignables.set('inactivo');
+    this.idAsignadoElegido.set('');
   }
 
   private fallo(error: unknown, destino: 'lista' | 'detalle' | 'accion'): void {
