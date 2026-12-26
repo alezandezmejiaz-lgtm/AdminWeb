@@ -71,7 +71,7 @@ const esPagina = (valor: { pagina: number; limite: number; total: number } | nul
 const esExistencia = (valor: Existencia): boolean => typeof valor?.id_producto === 'string' && typeof valor.nombre === 'string' && esNatural(valor.stock_actual) && esNatural(valor.stock_minimo) && esEstado(valor.estado);
 
 export class AdminInventarioService {
-  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch) {}
+  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch.bind(globalThis)) {}
 
   private async api<T>(ruta: string, metodo: 'GET' | 'POST' | 'PUT' = 'GET', cuerpo?: object): Promise<T> {
     const respuesta = await this.solicitar(`/api/admin/inventario${ruta}`, {

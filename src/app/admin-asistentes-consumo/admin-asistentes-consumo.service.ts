@@ -77,7 +77,7 @@ export function estadoDeConsumo(consumido: bigint, reservado: bigint): EstadoCon
 }
 
 export class AdminAsistentesConsumoService {
-  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch) {}
+  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch.bind(globalThis)) {}
 
   async consultar(): Promise<ConsumoAsistentes> {
     const respuesta = await this.solicitar('/api/admin/asistentes/consumo', {

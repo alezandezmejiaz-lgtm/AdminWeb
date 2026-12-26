@@ -89,7 +89,7 @@ function esDecidido(v: unknown): v is PagoDecidido {
 export class AdminPagosService {
   constructor(
     private readonly token: () => string,
-    private readonly solicitar: typeof fetch = fetch,
+    private readonly solicitar: typeof fetch = fetch.bind(globalThis),
   ) {}
 
   private async api<T>(ruta: string, metodo: 'GET' | 'POST' = 'GET', cuerpo?: object): Promise<T> {

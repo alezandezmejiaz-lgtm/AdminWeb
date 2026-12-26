@@ -190,7 +190,7 @@ function validarPagina(pagina: number, limite: number, producto?: string): URLSe
 }
 
 export class AdminReportesService {
-  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch) {}
+  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch.bind(globalThis)) {}
 
   private async obtener(ruta: string, params: URLSearchParams): Promise<unknown> {
     const respuesta = await this.solicitar(`/api/admin/reportes/${ruta}?${params}`, {

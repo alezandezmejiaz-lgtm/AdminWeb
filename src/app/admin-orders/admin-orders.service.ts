@@ -87,7 +87,7 @@ export class ErrorPedidosApi extends Error {
 export class AdminOrdersService {
   constructor(
     private readonly token: () => string,
-    private readonly solicitar: typeof fetch = fetch,
+    private readonly solicitar: typeof fetch = fetch.bind(globalThis),
   ) {}
 
   private async api<T>(ruta: string, metodo: 'GET' | 'POST' = 'GET', cuerpo?: object): Promise<T> {

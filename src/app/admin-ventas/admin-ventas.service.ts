@@ -36,7 +36,7 @@ function esLineaDetalle(valor: unknown): valor is LineaDetalleVenta {
 }
 
 export class AdminVentasService {
-  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch) {}
+  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch.bind(globalThis)) {}
 
   async registrar(lineas: readonly LineaNuevaVenta[], clave?: string): Promise<ComprobanteVenta> {
     const ids = new Set(lineas.map(l => l.id_producto));

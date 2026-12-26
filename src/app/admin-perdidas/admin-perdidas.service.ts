@@ -23,7 +23,7 @@ function esFila(valor: unknown): valor is FilaPerdida {
 }
 
 export class AdminPerdidasService {
-  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch) {}
+  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch.bind(globalThis)) {}
 
   async registrar(nueva: NuevaPerdida, clave?: string): Promise<ResultadoPerdida> {
     if (!esId(nueva.id_producto) || !esCausa(nueva.causa) || !Number.isSafeInteger(nueva.cantidad) || nueva.cantidad < 1 || nueva.cantidad > 1000000 || (nueva.observacion !== undefined && !esTextoLibre(nueva.observacion, 200)) || (clave !== undefined && !FORMATO_CLAVE.test(clave))) throw new ErrorAdminApi(400, 'entrada_invalida');

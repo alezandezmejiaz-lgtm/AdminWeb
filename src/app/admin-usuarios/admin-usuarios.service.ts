@@ -51,7 +51,7 @@ export function mensajeUsuarios(error: unknown): string {
 }
 
 export class AdminUsuariosService {
-  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch) {}
+  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch.bind(globalThis)) {}
 
   private async api<T>(ruta: string, metodo: 'GET' | 'POST' | 'PATCH' | 'PUT' = 'GET', cuerpo?: object): Promise<T> {
     const respuesta = await this.solicitar(`/api/admin/${ruta}`, {

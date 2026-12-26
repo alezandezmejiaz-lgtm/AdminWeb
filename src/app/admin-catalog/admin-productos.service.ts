@@ -105,7 +105,7 @@ function edicionValida(cambios: CambiosProducto): boolean {
 }
 
 export class AdminProductosService {
-  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch) {}
+  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch.bind(globalThis)) {}
 
   private async api(ruta: string, metodo: 'GET' | 'PUT' | 'PATCH' | 'DELETE', cuerpo?: object): Promise<unknown> {
     const respuesta = await this.solicitar(ruta, {

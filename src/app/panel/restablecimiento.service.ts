@@ -15,7 +15,7 @@ export function mensajeRestablecimiento(error: unknown): string {
 }
 
 export class RestablecimientoService {
-  constructor(private readonly solicitar: typeof fetch = fetch) {}
+  constructor(private readonly solicitar: typeof fetch = fetch.bind(globalThis)) {}
 
   async canjear(entrada: { correo: string; codigo: string; contrasena_nueva: string }): Promise<void> {
     const respuesta = await this.solicitar('/api/usuarios/restablecimiento', {

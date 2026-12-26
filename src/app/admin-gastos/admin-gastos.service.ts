@@ -27,7 +27,7 @@ export function esMontoGastoValido(monto: string): boolean {
 }
 
 export class AdminGastosService {
-  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch) {}
+  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch.bind(globalThis)) {}
 
   async registrar(nuevo: NuevoGasto): Promise<Gasto> {
     if (!esTipo(nuevo.tipo) || !esMes(nuevo.mes) || !esMontoGastoValido(nuevo.monto) || (nuevo.descripcion !== undefined && !esTextoLibre(nuevo.descripcion, 255))) throw new ErrorAdminApi(400, 'entrada_invalida');

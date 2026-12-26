@@ -93,7 +93,7 @@ function proyeccion(valor: ConfiguracionNegocio): ConfiguracionNegocio {
 }
 
 export class AdminConfiguracionService {
-  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch) {}
+  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch.bind(globalThis)) {}
 
   private async api(metodo: 'GET' | 'PATCH', cuerpo?: CambioConfiguracion): Promise<unknown> {
     const respuesta = await this.solicitar('/api/admin/configuracion', {

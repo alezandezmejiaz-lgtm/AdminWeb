@@ -43,7 +43,7 @@ function esNotificacion(v: unknown): v is Notificacion {
 export class AdminNotificacionesService {
   constructor(
     private readonly token: () => string,
-    private readonly solicitar: typeof fetch = fetch,
+    private readonly solicitar: typeof fetch = fetch.bind(globalThis),
   ) {}
 
   private async api<T>(ruta: string, metodo: 'GET' | 'POST' = 'GET'): Promise<T> {

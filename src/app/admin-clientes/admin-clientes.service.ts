@@ -85,7 +85,7 @@ function pedido(valor: PedidoCliente): PedidoCliente {
 }
 
 export class AdminClientesService {
-  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch) {}
+  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch.bind(globalThis)) {}
 
   private api(ruta: string, metodo: 'GET' | 'PATCH' | 'PUT' = 'GET', cuerpo?: object): Promise<unknown> {
     return this.apiAbsoluta(`/api/admin/clientes${ruta}`, metodo, cuerpo);

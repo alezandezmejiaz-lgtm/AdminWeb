@@ -63,7 +63,7 @@ function proyeccionTarifa(valor: TarifaIva): TarifaIva {
 }
 
 export class AdminIvaService {
-  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch) {}
+  constructor(private readonly token: () => string, private readonly solicitar: typeof fetch = fetch.bind(globalThis)) {}
 
   private async api(ruta: string, metodo: 'GET' | 'POST' | 'PATCH', cuerpo?: object): Promise<unknown> {
     const respuesta = await this.solicitar(ruta, {
