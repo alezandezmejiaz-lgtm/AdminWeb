@@ -67,8 +67,11 @@ export class AdminOrdersComponent implements OnInit {
   readonly ocupado = signal(false);
   readonly ultimaPagina = computed(() => Math.max(1, Math.ceil((this.pagina()?.paginacion.total ?? 0) / (this.pagina()?.paginacion.limite || 20))));
   readonly etiquetas = ESTADOS;
+  readonly etiquetasMetodoPago = new Map([['efectivo', 'Efectivo'], ['banca_movil', 'Banca móvil']]);
   readonly opciones: readonly EstadoPedido[] = ['pendiente', 'confirmado', 'en_preparacion', 'preparado', 'entregado', 'cancelado'];
   private secuencia = 0;
+
+  etiquetaMetodoPago(metodo: string): string { return this.etiquetasMetodoPago.get(metodo) ?? 'Otro método'; }
 
   fechaLocal(fecha: string, soloDia = false): string {
     const instante = new Date(fecha);

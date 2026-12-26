@@ -42,7 +42,7 @@
         <dl class="datos">
           <div><dt>Subtotal</dt><dd>USD {{ actual.subtotal }}</dd></div>
           <div><dt>Total</dt><dd><strong>USD {{ actual.total }}</strong></dd></div>
-           <div><dt>Pago</dt><dd>{{ actual.pago.metodo === 'efectivo' ? 'Efectivo' : 'Banca móvil' }} · {{ actual.pago.estado }}</dd></div>
+           <div><dt>Pago</dt><dd>{{ etiquetaMetodoPago(actual.pago.metodo) }} · {{ actual.pago.estado }}</dd></div>
         </dl>
         @if (actual.pago.metodo === 'efectivo' && actual.pago.estado === 'pendiente') {
           <p class="nota">Se cobra en la entrega. Confirmar el pedido no confirma ni cobra el pago.</p>
@@ -96,7 +96,7 @@
           @if (resultados.datos.length) {
             <div class="desborde" role="region" aria-label="Listado de pedidos" tabindex="0"><table><thead><tr><th scope="col">Pedido</th><th scope="col">Cliente</th><th scope="col">Fecha</th><th scope="col">Modalidad</th><th scope="col">Estado</th><th scope="col">Pago</th><th scope="col">Total</th><th scope="col">Detalle</th></tr></thead>
               <tbody>@for (item of resultados.datos; track item.id_pedido) {
-                <tr><th scope="row">{{ item.codigo }}</th><td>{{ item.usuario.nombre_completo || 'No disponible' }}</td><td>{{ fechaLocal(item.fecha_pedido, true) }}</td><td>{{ item.modalidad_entrega === 'retiro' ? 'Retiro' : 'Domicilio' }}</td><td><span class="estado" [class.pendiente]="item.estado === 'pendiente'" [class.confirmado]="item.estado === 'confirmado'" [class.cancelado]="item.estado === 'cancelado'">{{ etiquetas[item.estado] || item.estado }}</span></td><td>{{ item.pago ? (item.pago.metodo === 'efectivo' ? 'Efectivo' : 'Otro método') + ' · ' + item.pago.estado : 'No disponible' }}</td><td>USD {{ item.total }}</td><td><button class="enlace" type="button" (click)="abrir(item.id_pedido)">Ver {{ item.codigo }}</button></td></tr>
+                 <tr><th scope="row">{{ item.codigo }}</th><td>{{ item.usuario.nombre_completo || 'No disponible' }}</td><td>{{ fechaLocal(item.fecha_pedido, true) }}</td><td>{{ item.modalidad_entrega === 'retiro' ? 'Retiro' : 'Domicilio' }}</td><td><span class="estado" [class.pendiente]="item.estado === 'pendiente'" [class.confirmado]="item.estado === 'confirmado'" [class.cancelado]="item.estado === 'cancelado'">{{ etiquetas[item.estado] || item.estado }}</span></td><td>{{ item.pago ? etiquetaMetodoPago(item.pago.metodo) + ' · ' + item.pago.estado : 'No disponible' }}</td><td>USD {{ item.total }}</td><td><button class="enlace" type="button" (click)="abrir(item.id_pedido)">Ver {{ item.codigo }}</button></td></tr>
               }</tbody></table></div>
           } @else { <p role="status">No hay pedidos en esta consulta. Cambie los filtros o actualice.</p> }
           <nav class="paginacion" aria-label="Páginas de pedidos"><button type="button" [disabled]="numeroPagina() <= 1" (click)="cambiarPagina(numeroPagina() - 1)">Anterior</button><span>Página {{ numeroPagina() }} de {{ ultimaPagina() }}</span><button type="button" [disabled]="numeroPagina() >= ultimaPagina()" (click)="cambiarPagina(numeroPagina() + 1)">Siguiente</button></nav>

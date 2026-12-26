@@ -26,6 +26,27 @@ async function abrirDesdeLista(fixture: ComponentFixture<AdminOrdersComponent>):
 
 // Todos los fetch siguientes son dobles: E6/E7 NO están implementados por Backend.
 describe('AdminOrdersComponent (dobles HTTP declarados)', () => {
+  it.each([
+    ['banca_movil', 'confirmado', 'Banca móvil · confirmado'],
+    ['efectivo', 'pendiente', 'Efectivo · pendiente'],
+    ['desconocido', 'pendiente', 'Otro método · pendiente'],
+    ['constructor', 'pendiente', 'Otro método · pendiente'],
+  ])('rotula el método %s coherentemente en listado y detalle', async (metodo, estado, etiqueta) => {
+    const pagoLista = { metodo, estado };
+    const pagoDetalle = { ...pagoLista, monto: '17.50' };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => json(url.endsWith('/12')
+      ? { pedido: { ...detalle, pago: pagoDetalle } }
+      : { ...listado, datos: [{ ...listado.datos[0], pago: pagoLista }] })));
+    const fixture = TestBed.createComponent(AdminOrdersComponent);
+    await preparar(fixture);
+    const pagoFila: HTMLTableCellElement = fixture.nativeElement.querySelector('div[aria-label="Listado de pedidos"] tbody td:nth-of-type(5)');
+    expect(pagoFila.textContent?.trim()).toBe(etiqueta);
+    await abrirDesdeLista(fixture);
+    const pagoDetalleVisible: HTMLElement = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('section[aria-label="Pago y gestión del pedido"] dl.datos div'))
+      .find(fila => fila.querySelector('dt')?.textContent === 'Pago')!;
+    expect(pagoDetalleVisible.querySelector('dd')?.textContent?.trim()).toBe(etiqueta);
+  });
+
   it('solo muestra datos después de E6/E7; filtra, consulta y ofrece diálogo accesible', async () => {
     const solicitar = vi.fn(async (url: string) => json(url.includes('/12') ? { pedido: detalle } : listado));
     vi.stubGlobal('fetch', solicitar);
