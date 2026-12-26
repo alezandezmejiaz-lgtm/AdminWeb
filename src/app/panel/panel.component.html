@@ -212,13 +212,19 @@
             </label>
           </section>
           <div class="tarjeta listado">
-            <app-admin-catalog
-              loadState="ready"
-              [products]="vistaProductos()"
-              [categories]="vistaCategorias()"
-              [stock]="vistaInventario()"
-              (toggleProduct)="cambiarEstado($event)"
-            />
+            @defer (on immediate) {
+              <app-admin-catalog
+                loadState="ready"
+                [products]="vistaProductos()"
+                [categories]="vistaCategorias()"
+                [stock]="vistaInventario()"
+                (toggleProduct)="cambiarEstado($event)"
+                [token]="credencialPedidos()"
+                (catalogChanged)="actualizarCatalogo($event)"
+                (sessionExpired)="sesionPedidosVencida()"
+                (busy)="pedidoOcupado.set($event)"
+              />
+            }
           </div>
         }
         @case ('producto') {

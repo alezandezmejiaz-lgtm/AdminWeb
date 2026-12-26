@@ -1,0 +1,77 @@
+<dialog #dialogo class="acciones" [attr.aria-labelledby]="'titulo-accion-' + modo()" (cancel)="alCancelar($event)" (close)="alCerrarNativo()">
+  @switch (modo()) {
+    @case ('editar') {
+      <h2 [id]="'titulo-accion-editar'">Editar producto</h2>
+      <p class="ayuda">{{ producto().name }}. Solo se envían los campos que modifique. El listado no entrega la presentación, la descripción ni la marca actuales: déjelos vacíos para conservarlos.</p>
+      @if (error()) { <p class="aviso error" role="alert">{{ error() }}</p> }
+      @if (pendiente(); as p) {
+        <p class="aviso" role="status">El precio cambiará de {{ p.anterior }} a {{ p.nuevo }}; las ventas y pedidos ya registrados conservan su precio</p>
+        <div class="botones"><button type="button" class="secundario" [disabled]="ocupado()" (click)="volverAEditar()">Volver a editar</button><button type="button" class="principal" [disabled]="ocupado()" (click)="confirmarPrecio()">{{ ocupado() ? 'Guardando…' : 'Confirmar y guardar' }}</button></div>
+      } @else {
+        <form class="formulario" (submit)="revisarEdicion($event)">
+          <label>Nombre <input name="nombre" maxlength="150" required [value]="producto().name" [disabled]="ocupado()" /></label>
+          <label>Categoría
+            <select name="idCategoria" required [disabled]="ocupado()">
+              @for (c of categoriasDisponibles(); track c.id) { <option [value]="c.id" [selected]="c.id === producto().categoryId">{{ c.name }}</option> }
+            </select>
+          </label>
+          <label>Precio (USD) <input name="precio" inputmode="decimal" required [value]="precioActual()" [disabled]="ocupado()" /></label>
+          <label>Presentación (opcional) <input name="presentacion" maxlength="100" placeholder="750 ml" [disabled]="ocupado()" /></label>
+          <label>Marca (opcional) <input name="marca" maxlength="100" [disabled]="ocupado()" /></label>
+          <label class="casilla"><input type="checkbox" name="quitar_marca" [disabled]="ocupado()" /> Quitar la marca registrada</label>
+          <label>Descripción (opcional) <textarea name="descripcion" rows="3" maxlength="1000" [disabled]="ocupado()"></textarea></label>
+          <label class="casilla"><input type="checkbox" name="quitar_descripcion" [disabled]="ocupado()" /> Quitar la descripción registrada</label>
+          <label>Nueva fotografía WEBP (máx. 500 KB, opcional) <input name="imagen" type="file" accept="image/webp" [disabled]="ocupado()" /></label>
+          <div class="botones"><button type="button" class="secundario" [disabled]="ocupado()" (click)="cerrarDialogo()">Cancelar</button><button type="submit" class="principal" [disabled]="ocupado()">{{ ocupado() ? 'Guardando…' : 'Guardar cambios' }}</button></div>
+        </form>
+      }
+    }
+    @case ('eliminar') {
+      <h2 id="titulo-accion-eliminar">Eliminar producto</h2>
+      <p>{{ producto().name }}</p>
+      <p>Solo se puede eliminar un producto que no tiene historial (pedidos, ventas, pérdidas ni movimientos de inventario). Si tiene historial, no se elimina y debe desactivarse.</p>
+      @if (error()) { <p class="aviso error" role="alert">{{ error() }}</p> }
+      <div class="botones">
+        <button type="button" class="secundario" [disabled]="ocupado()" (click)="cerrarDialogo()">Cancelar</button>
+        @if (conHistorial()) {
+          @if (producto().active) { <button type="button" class="principal" [disabled]="ocupado()" (click)="desactivarPorHistorial()">{{ ocupado() ? 'Desactivando…' : 'Desactivar producto' }}</button> }
+        } @else {
+          <button type="button" class="peligro" [disabled]="ocupado()" (click)="eliminar()">{{ ocupado() ? 'Eliminando…' : 'Eliminar producto' }}</button>
+        }
+      </div>
+    }
+    @case ('estado') {
+      <h2 id="titulo-accion-estado">{{ producto().active ? 'Desactivar producto' : 'Activar producto' }}</h2>
+      <p>{{ producto().name }}</p>
+      <p>{{ producto().active ? 'El producto pasará a estado inactivo.' : 'El producto pasará a estado activo.' }} No se elimina y su historial se conserva. El Backend comprueba el permiso y registra el cambio.</p>
+      @if (error()) { <p class="aviso error" role="alert">{{ error() }}</p> }
+      <div class="botones"><button type="button" class="secundario" [disabled]="ocupado()" (click)="cerrarDialogo()">Cancelar</button><button type="button" class="principal" [disabled]="ocupado()" (click)="cambiarEstado()">{{ ocupado() ? 'Guardando…' : producto().active ? 'Confirmar y desactivar' : 'Confirmar y activar' }}</button></div>
+    }
+    @case ('historial') {
+      <h2 id="titulo-accion-historial">Historial de precios</h2>
+      <p>{{ producto().name }}. Precio actual: USD {{ precioActual() }}. No incluye el precio inicial del alta.</p>
+      @if (error()) { <p class="aviso error" role="alert">{{ error() }}</p> }
+      @if (estadoHistorial() === 'cargando') { <p role="status">Cargando el historial de precios…</p> }
+      @if (estadoHistorial() === 'error') { <button type="button" class="secundario" (click)="cargarHistorial(1)">Volver a consultar el historial</button> }
+      @if (historial(); as h) {
+        @if (h.datos.length) {
+          <div class="tabla" role="region" aria-label="Historial de precios" tabindex="0">
+            <table>
+              <caption class="oculto">Cambios de precio de {{ producto().name }}</caption>
+              <thead><tr><th scope="col">Fecha</th><th scope="col">Precio anterior</th><th scope="col">Precio nuevo</th><th scope="col">Responsable (id)</th></tr></thead>
+              <tbody>
+                @for (c of h.datos; track $index) {
+                  <tr><th scope="row">{{ fecha(c.fecha) }}</th><td>{{ c.precio_anterior ?? 'No disponible' }}</td><td>{{ c.precio_nuevo ?? 'No disponible' }}</td><td>{{ c.id_usuario ?? 'No disponible' }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <nav class="paginas" aria-label="Paginación del historial de precios"><button type="button" class="secundario" [disabled]="h.paginacion.pagina <= 1 || estadoHistorial() === 'cargando'" (click)="cambiarPagina(h.paginacion.pagina - 1)">Anterior</button><span>Página {{ h.paginacion.pagina }} de {{ ultimaPagina() }} · {{ h.paginacion.total }} cambios</span><button type="button" class="secundario" [disabled]="h.paginacion.pagina >= ultimaPagina() || estadoHistorial() === 'cargando'" (click)="cambiarPagina(h.paginacion.pagina + 1)">Siguiente</button></nav>
+        } @else {
+          <p class="ayuda" role="status">Este producto no tiene cambios de precio registrados.</p>
+        }
+      }
+      <div class="botones"><button type="button" class="secundario" (click)="cerrarDialogo()">Cerrar</button></div>
+    }
+  }
+</dialog>

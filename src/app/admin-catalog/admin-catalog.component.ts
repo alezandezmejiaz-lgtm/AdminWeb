@@ -1,5 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, computed, input, output, signal } from '@angular/core';
+import { AdminProductoAccionesComponent, ModoAccionProducto } from './admin-producto-acciones.component';
 
 /** Modelos de presentación; no representan contratos de la API ni autorizan operaciones. */
 export interface AdminProductView {
@@ -37,7 +38,7 @@ type StockStatus = 'error' | 'agotado' | 'bajo' | 'disponible';
 @Component({
   selector: 'app-admin-catalog',
   standalone: true,
-  imports: [CurrencyPipe],
+  imports: [CurrencyPipe, AdminProductoAccionesComponent],
   template: `
     <section class="management" aria-labelledby="catalog-title">
       <header class="heading">
@@ -101,9 +102,9 @@ type StockStatus = 'error' | 'agotado' | 'bajo' | 'disponible';
           <h2>Productos <small>{{ visibleProducts().length }} en esta consulta</small></h2>
           @if (visibleProducts().length) {
             <div class="table-scroll" role="region" aria-label="Listado de productos" tabindex="0">
-              <table><thead><tr><th scope="col">Producto</th><th scope="col">Categoría</th><th scope="col">Precio</th><th scope="col">Estado</th></tr></thead>
+              <table><thead><tr><th scope="col">Producto</th><th scope="col">Categoría</th><th scope="col">Precio</th><th scope="col">Estado</th>@if (token()) { <th scope="col">Acciones</th> }</tr></thead>
                 <tbody>@for (product of visibleProducts(); track product.id) {
-                  <tr><th scope="row">{{ product.name }}</th><td>{{ product.categoryName }}</td><td>{{ product.priceUsd | currency:'USD':'symbol':'1.2-2' }}</td><td><span class="status" [class.inactive]="!product.active">{{ product.active ? 'Activo' : 'Inactivo' }}</span> <button type="button" class="cambiar-estado" (click)="toggleProduct.emit({ id: product.id, active: !product.active })">{{ product.active ? 'Desactivar' : 'Activar' }}</button></td></tr>
+                  <tr><th scope="row">{{ product.name }}</th><td>{{ product.categoryName }}</td><td>{{ product.priceUsd | currency:'USD':'symbol':'1.2-2' }}</td><td><span class="status" [class.inactive]="!product.active">{{ product.active ? 'Activo' : 'Inactivo' }}</span> <button type="button" class="cambiar-estado" (click)="cambiarEstado(product)">{{ product.active ? 'Desactivar' : 'Activar' }}</button></td>@if (token()) { <td class="acciones-producto"><button type="button" class="accion-editar" [attr.aria-label]="'Editar ' + product.name" (click)="abrirAccion('editar', product)">Editar</button> <button type="button" class="accion-eliminar" [attr.aria-label]="'Eliminar ' + product.name" (click)="abrirAccion('eliminar', product)">Eliminar</button> <button type="button" class="accion-historial" [attr.aria-label]="'Historial de precios de ' + product.name" (click)="abrirAccion('historial', product)">Historial de precios</button></td> }</tr>
                 }</tbody>
               </table>
             </div>
@@ -139,6 +140,9 @@ type StockStatus = 'error' | 'agotado' | 'bajo' | 'disponible';
         }
       }
       }
+      @if (accion(); as actual) {
+        <app-admin-producto-acciones [token]="token()" [modo]="actual.modo" [producto]="actual.producto" [categorias]="categories()" (cerrar)="accion.set(null)" (cambiado)="alCambiar($event)" (sesionVencida)="sessionExpired.emit()" (confirmando)="busy.emit($event)" />
+      }
     </section>
   `,
   styleUrl: './admin-catalog.component.scss',
@@ -147,6 +151,11 @@ export class AdminCatalogComponent {
   readonly products = input<readonly AdminProductView[]>([]);
   /** Solicita activar o desactivar; el contenedor llama al Backend, que autoriza la operación. */
   readonly toggleProduct = output<{ id: string; active: boolean }>();
+  readonly token = input('');
+  readonly catalogChanged = output<string>();
+  readonly sessionExpired = output<void>();
+  readonly busy = output<boolean>();
+  readonly accion = signal<{ modo: ModoAccionProducto; producto: AdminProductView } | null>(null);
   readonly categories = input<readonly AdminCategoryView[]>([]);
   readonly stock = input<readonly AdminStockView[]>([]);
   /** El contenedor debe indicar 'ready' solo tras una consulta autorizada; no es una comprobación de permisos. */
@@ -192,6 +201,19 @@ export class AdminCatalogComponent {
       disponible: 'Disponible',
     };
     return labels[this.stockStatus(item)];
+  }
+
+  abrirAccion(modo: ModoAccionProducto, producto: AdminProductView): void {
+    if (this.accion() === null) this.accion.set({ modo, producto });
+  }
+
+  cambiarEstado(producto: AdminProductView): void {
+    if (this.token()) this.abrirAccion('estado', producto);
+    else this.toggleProduct.emit({ id: producto.id, active: !producto.active });
+  }
+
+  alCambiar(mensaje: string): void {
+    this.catalogChanged.emit(mensaje);
   }
 
   choose(section: Section): void {

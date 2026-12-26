@@ -1,5 +1,6 @@
 import { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { AdminCatalogComponent } from './admin-catalog.component';
 
 async function actualizarFiltros(
@@ -159,5 +160,82 @@ describe('AdminCatalogComponent (consulta aislada)', () => {
     expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(1);
     await actualizarFiltros(fixture, '#catalog-filter', 'todos');
     expect(fixture.nativeElement.querySelectorAll('.status.invalid').length).toBe(6);
+  });
+});
+
+describe('AdminCatalogComponent: acciones de producto', () => {
+  const productos = [
+    { id: '7', name: 'Producto de prueba', categoryId: '1', categoryName: 'Categoría A', priceUsd: 15.5, active: true },
+  ];
+  const categorias = [{ id: '1', name: 'Categoría A', description: '', active: true }];
+
+  function crear(token: string) {
+    const fixture = TestBed.createComponent(AdminCatalogComponent);
+    fixture.componentRef.setInput('loadState', 'ready');
+    fixture.componentRef.setInput('products', productos);
+    fixture.componentRef.setInput('categories', categorias);
+    fixture.componentRef.setInput('token', token);
+    return fixture;
+  }
+
+  it('sin credencial no muestra Editar, Eliminar ni Historial y conserva el aviso directo de activar o desactivar', async () => {
+    const fixture = crear('');
+    const emitido = vi.fn();
+    fixture.componentInstance.toggleProduct.subscribe(emitido);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.acciones-producto')).toBeNull();
+    expect(Array.from(fixture.nativeElement.querySelectorAll('thead th')).map(th => (th as HTMLElement).textContent)).not.toContain('Acciones');
+    (fixture.nativeElement.querySelector('.cambiar-estado') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(emitido).toHaveBeenCalledWith({ id: '7', active: false });
+    expect(fixture.nativeElement.querySelector('app-admin-producto-acciones')).toBeNull();
+  });
+
+  it('con credencial muestra Editar, Eliminar e Historial de precios con nombre accesible', async () => {
+    const fixture = crear('ficticio');
+    await fixture.whenStable();
+    const botones = Array.from(fixture.nativeElement.querySelectorAll('.acciones-producto button')) as HTMLButtonElement[];
+    expect(botones.map(b => b.textContent?.trim())).toEqual(['Editar', 'Eliminar', 'Historial de precios']);
+    expect(botones.map(b => b.getAttribute('aria-label'))).toEqual(['Editar Producto de prueba', 'Eliminar Producto de prueba', 'Historial de precios de Producto de prueba']);
+    expect(botones.every(b => b.type === 'button')).toBe(true);
+  });
+
+  it('con credencial, activar o desactivar abre la confirmación y no emite el cambio directo', async () => {
+    const fixture = crear('ficticio');
+    const emitido = vi.fn();
+    fixture.componentInstance.toggleProduct.subscribe(emitido);
+    await fixture.whenStable();
+    (fixture.nativeElement.querySelector('.cambiar-estado') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(emitido).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.accion()?.modo).toBe('estado');
+    expect(fixture.nativeElement.querySelector('app-admin-producto-acciones h2')?.textContent).toBe('Desactivar producto');
+  });
+
+  it.each([['.accion-editar', 'editar'], ['.accion-eliminar', 'eliminar'], ['.accion-historial', 'historial']] as const)('abre solo un diálogo a la vez con %s', async (selector, modo) => {
+    const fixture = crear('ficticio');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ datos: [], paginacion: { pagina: 1, limite: 20, total: 0 } }), { status: 200 })));
+    await fixture.whenStable();
+    (fixture.nativeElement.querySelector(selector) as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.accion()?.modo).toBe(modo);
+    fixture.componentInstance.abrirAccion('eliminar', productos[0]);
+    expect(fixture.componentInstance.accion()?.modo).toBe(modo);
+    expect(fixture.nativeElement.querySelectorAll('app-admin-producto-acciones')).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it('al terminar la acción avisa con el mensaje y cierra el diálogo', async () => {
+    const fixture = crear('ficticio');
+    const cambiado = vi.fn();
+    fixture.componentInstance.catalogChanged.subscribe(cambiado);
+    await fixture.whenStable();
+    fixture.componentInstance.abrirAccion('estado', productos[0]);
+    fixture.detectChanges();
+    fixture.componentInstance.alCambiar('Producto desactivado.');
+    fixture.componentInstance.accion.set(null);
+    fixture.detectChanges();
+    expect(cambiado).toHaveBeenCalledWith('Producto desactivado.');
+    expect(fixture.nativeElement.querySelector('app-admin-producto-acciones')).toBeNull();
   });
 });

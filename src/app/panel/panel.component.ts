@@ -1,10 +1,6 @@
 import { Component, HostListener, computed, signal } from '@angular/core';
-import {
-  AdminCatalogComponent,
-  AdminCategoryView,
-  AdminProductView,
-  AdminStockView,
-} from '../admin-catalog/admin-catalog.component';
+import { AdminCatalogComponent } from '../admin-catalog/admin-catalog.component';
+import type { AdminCategoryView, AdminProductView, AdminStockView } from '../admin-catalog/admin-catalog.component';
 import { AdminOrdersComponent } from '../admin-orders/admin-orders.component';
 import { AdminUsuariosComponent } from '../admin-usuarios/admin-usuarios.component';
 import { AdminInventarioComponent } from '../admin-inventario/admin-inventario.component';
@@ -182,6 +178,13 @@ export class PanelComponent {
       await this.api('PATCH', `productos/${id}`, { activo: active });
       await this.recargar();
       this.aviso.set(active ? 'Producto activado.' : 'Producto desactivado.');
+    });
+  }
+
+  actualizarCatalogo(mensaje: string): void {
+    void this.ejecutar(async () => {
+      await this.recargar();
+      this.aviso.set(mensaje);
     });
   }
 
