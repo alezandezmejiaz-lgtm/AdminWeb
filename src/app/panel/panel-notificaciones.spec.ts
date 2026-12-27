@@ -64,6 +64,7 @@ describe('Enlace de notificaciones del panel con dobles HTTP', () => {
     const solicitar = vi.fn(async (ruta: string) => {
       if (ruta === '/api/admin/sesion') return json({ token: 'ficticio' });
       if (ruta === '/api/admin/catalogo') return json({ categorias: [], productos: [] });
+      if (ruta === '/api/admin/productos-destacados') return json({ ids: [] });
       if (ruta.startsWith('/api/admin/notificaciones?pagina=1&limite=1')) return json({ datos: [], paginacion: { pagina: 1, limite: 1, total: 2 }, no_leidas: 2 });
       return json({ error: 'sesion_no_valida' }, 401);
     });

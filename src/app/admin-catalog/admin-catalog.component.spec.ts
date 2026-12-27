@@ -164,6 +164,8 @@ describe('AdminCatalogComponent (consulta aislada)', () => {
 });
 
 describe('AdminCatalogComponent: acciones de producto', () => {
+  beforeEach(() => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ids: [] }), { status: 200 }))));
+  afterEach(() => vi.unstubAllGlobals());
   const productos = [
     { id: '7', name: 'Producto de prueba', categoryId: '1', categoryName: 'Categoría A', priceUsd: 15.5, active: true },
   ];
@@ -191,12 +193,12 @@ describe('AdminCatalogComponent: acciones de producto', () => {
     expect(fixture.nativeElement.querySelector('app-admin-producto-acciones')).toBeNull();
   });
 
-  it('con credencial muestra Editar, Eliminar e Historial de precios con nombre accesible', async () => {
+  it('con credencial muestra Destacar, Editar, Eliminar e Historial de precios con nombre accesible', async () => {
     const fixture = crear('ficticio');
     await fixture.whenStable();
     const botones = Array.from(fixture.nativeElement.querySelectorAll('.acciones-producto button')) as HTMLButtonElement[];
-    expect(botones.map(b => b.textContent?.trim())).toEqual(['Editar', 'Eliminar', 'Historial de precios']);
-    expect(botones.map(b => b.getAttribute('aria-label'))).toEqual(['Editar Producto de prueba', 'Eliminar Producto de prueba', 'Historial de precios de Producto de prueba']);
+    expect(botones.map(b => b.textContent?.trim())).toEqual(['Destacar', 'Editar', 'Eliminar', 'Historial de precios']);
+    expect(botones.map(b => b.getAttribute('aria-label'))).toEqual(['Destacar Producto de prueba', 'Editar Producto de prueba', 'Eliminar Producto de prueba', 'Historial de precios de Producto de prueba']);
     expect(botones.every(b => b.type === 'button')).toBe(true);
   });
 
@@ -237,6 +239,110 @@ describe('AdminCatalogComponent: acciones de producto', () => {
     fixture.detectChanges();
     expect(cambiado).toHaveBeenCalledWith('Producto desactivado.');
     expect(fixture.nativeElement.querySelector('app-admin-producto-acciones')).toBeNull();
+  });
+});
+
+describe('AdminCatalogComponent: productos destacados', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function crear(productos: { id: string; name: string; active: boolean }[]) {
+    const fixture = TestBed.createComponent(AdminCatalogComponent);
+    fixture.componentRef.setInput('loadState', 'ready');
+    fixture.componentRef.setInput('token', 'ficticio');
+    fixture.componentRef.setInput('products', productos.map(p => ({ ...p, categoryId: '1', categoryName: 'Categoría', priceUsd: 3 })));
+    return fixture;
+  }
+
+  it('marca en orden, envía la lista completa, quita sin alterar el orden restante y anuncia los resultados', async () => {
+    const solicitudes: { metodo: string; ids?: string[] }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_ruta: string, opciones: RequestInit) => {
+      const ids = opciones.body ? JSON.parse(opciones.body as string).ids as string[] : undefined;
+      solicitudes.push({ metodo: opciones.method!, ids });
+      return new Response(JSON.stringify({ ids: ids ?? ['2'] }), { status: 200 });
+    }));
+    const fixture = crear([{ id: '1', name: 'Uno', active: true }, { id: '2', name: 'Dos', active: true }, { id: '3', name: 'Tres', active: true }]);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.estadoDestacados()).toBe('listo'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Destacados: 1 de 8');
+    const botones = () => Array.from(fixture.nativeElement.querySelectorAll('.accion-destacar')) as HTMLButtonElement[];
+    expect(botones()[1].getAttribute('aria-pressed')).toBe('true');
+    botones()[0].click();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.ocupandoDestacados()).toBe(false));
+    fixture.detectChanges();
+    expect(solicitudes[1]).toEqual({ metodo: 'PUT', ids: ['2', '1'] });
+    botones()[2].click();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.ocupandoDestacados()).toBe(false));
+    fixture.detectChanges();
+    expect(solicitudes[2].ids).toEqual(['2', '1', '3']);
+    botones()[1].click();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.ocupandoDestacados()).toBe(false));
+    fixture.detectChanges();
+    expect(solicitudes[3].ids).toEqual(['1', '3']);
+    expect(botones()[1].getAttribute('aria-pressed')).toBe('false');
+    expect(fixture.nativeElement.textContent).toContain('Destacados: 2 de 8');
+  });
+
+  it('al llegar a ocho impide más marcas, avisa el límite y permite quitar una', async () => {
+    const enviar = vi.fn(async (_ruta: string, opciones: RequestInit) => new Response(JSON.stringify({ ids: opciones.body ? JSON.parse(opciones.body as string).ids : Array.from({ length: 8 }, (_, i) => String(i + 1)) }), { status: 200 }));
+    vi.stubGlobal('fetch', enviar);
+    const fixture = crear(Array.from({ length: 9 }, (_, i) => ({ id: String(i + 1), name: `Producto ${i + 1}`, active: true })));
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.estadoDestacados()).toBe('listo'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Destacados: 8 de 8');
+    expect(fixture.nativeElement.textContent).toContain('Llegó al límite');
+    const botones = Array.from(fixture.nativeElement.querySelectorAll('.accion-destacar')) as HTMLButtonElement[];
+    expect(botones[8].disabled).toBe(true);
+    botones[8].click();
+    expect(enviar).toHaveBeenCalledTimes(1);
+    botones[0].click();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.ocupandoDestacados()).toBe(false));
+    fixture.detectChanges();
+    expect(botones[8].disabled).toBe(false);
+  });
+
+  it.each([[401, 'sesion_no_valida'], [403, 'sin_permiso'], [404, 'no_encontrado'], [503, 'no_disponible']] as const)('presenta errores %s y bloquea operaciones hasta recargar', async (estado, codigo) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: codigo }), { status: estado })));
+    const fixture = crear([{ id: '1', name: 'Uno', active: true }]);
+    const vencida = vi.fn();
+    fixture.componentInstance.sessionExpired.subscribe(vencida);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.estadoDestacados()).toBe('error'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(estado === 403 ? 'permiso' : estado === 404 ? 'no existe' : estado === 503 ? 'no disponible' : 'sesión');
+    expect((fixture.nativeElement.querySelector('.accion-destacar') as HTMLButtonElement).disabled).toBe(true);
+    expect(vencida).toHaveBeenCalledTimes(estado === 401 ? 1 : 0);
+  });
+
+  it('tras fallo al guardar evita confirmar localmente y permite recargar la selección del servidor', async () => {
+    let errorAlGuardar = true;
+    const enviar = vi.fn(async (_ruta: string, opciones: RequestInit) => {
+      if (opciones.method === 'PUT' && errorAlGuardar) return new Response(JSON.stringify({ error: 'no_encontrado' }), { status: 404 });
+      return new Response(JSON.stringify({ ids: opciones.body ? JSON.parse(opciones.body as string).ids : [] }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', enviar);
+    const fixture = crear([{ id: '1', name: 'Uno', active: true }]);
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.estadoDestacados()).toBe('listo'));
+    fixture.detectChanges();
+    const boton = fixture.nativeElement.querySelector('.accion-destacar') as HTMLButtonElement;
+    boton.click();
+    await vi.waitFor(() => expect(fixture.componentInstance.estadoDestacados()).toBe('error'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('no existe');
+    expect(boton.disabled).toBe(true);
+    expect(boton.getAttribute('aria-pressed')).toBe('false');
+    errorAlGuardar = false;
+    (fixture.nativeElement.querySelector('[role="alert"] button') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(fixture.componentInstance.estadoDestacados()).toBe('listo'));
+    fixture.detectChanges();
+    expect(boton.disabled).toBe(false);
+    expect(enviar).toHaveBeenCalledTimes(3);
   });
 });
 

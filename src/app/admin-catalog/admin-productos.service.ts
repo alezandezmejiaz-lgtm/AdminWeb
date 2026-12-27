@@ -154,6 +154,19 @@ export class AdminProductosService {
     return activo;
   }
 
+  async obtenerDestacados(): Promise<string[]> {
+    const valor = await this.api('/api/admin/productos-destacados', 'GET');
+    if (!esObjeto(valor) || !idsDestacadosValidos(valor['ids'])) throw new ErrorProductosApi(503, 'respuesta_invalida');
+    return [...valor['ids']];
+  }
+
+  async guardarDestacados(ids: readonly string[]): Promise<string[]> {
+    if (!idsDestacadosValidos(ids)) throw new ErrorProductosApi(400, 'entrada_invalida');
+    const valor = await this.api('/api/admin/productos-destacados', 'PUT', { ids });
+    if (!esObjeto(valor) || !idsDestacadosValidos(valor['ids']) || valor['ids'].some((id, indice) => id !== ids[indice]) || valor['ids'].length !== ids.length) throw new ErrorProductosApi(503, 'respuesta_invalida');
+    return [...valor['ids']];
+  }
+
   async historialPrecios(id: string, pagina: number, limite = 20): Promise<PaginaHistorialPrecios> {
     if (!esId(id) || !Number.isSafeInteger(pagina) || pagina < 1 || !Number.isSafeInteger(limite) || limite < 1 || limite > 50) throw new ErrorProductosApi(400, 'entrada_invalida');
     const valor = await this.api(`/api/admin/productos/${encodeURIComponent(id)}/historial-precios?${new URLSearchParams({ pagina: String(pagina), limite: String(limite) })}`, 'GET');
@@ -164,4 +177,8 @@ export class AdminProductosService {
       paginacion: { pagina: p['pagina'] as number, limite: p['limite'] as number, total: p['total'] as number },
     };
   }
+}
+
+function idsDestacadosValidos(valor: unknown): valor is string[] {
+  return Array.isArray(valor) && valor.length <= 8 && valor.every(esId) && new Set(valor).size === valor.length;
 }

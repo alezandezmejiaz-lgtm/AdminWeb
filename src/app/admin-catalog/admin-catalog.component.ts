@@ -1,7 +1,8 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, effect, input, output, signal } from '@angular/core';
 import { AdminProductoAccionesComponent, ModoAccionProducto } from './admin-producto-acciones.component';
 import { AdminCategoriaAccionesComponent, ModoAccionCategoria } from './admin-categoria-acciones.component';
+import { AdminProductosService, ErrorProductosApi, mensajeProductos } from './admin-productos.service';
 
 /** Modelos de presentación; no representan contratos de la API ni autorizan operaciones. */
 export interface AdminProductView {
@@ -101,11 +102,21 @@ type StockStatus = 'error' | 'agotado' | 'bajo' | 'disponible';
       @switch (section()) {
         @case ('productos') {
           <h2>Productos <small>{{ visibleProducts().length }} en esta consulta</small></h2>
+          @if (token()) {
+            @if (estadoDestacados() === 'listo') {
+              <p class="destacados-contador" role="status">Destacados: {{ destacados().length }} de 8</p>
+              @if (destacados().length === 8) { <p class="notice limite" role="status">Llegó al límite de 8 destacados. Quite uno para destacar otro.</p> }
+            } @else if (estadoDestacados() === 'cargando') {
+              <p class="notice" role="status">Cargando productos destacados…</p>
+            } @else if (estadoDestacados() === 'error') {
+              <p class="notice error" role="alert">{{ errorDestacados() }} <button type="button" (click)="recargarDestacados()">Reintentar consulta</button></p>
+            }
+          }
           @if (visibleProducts().length) {
             <div class="table-scroll" role="region" aria-label="Listado de productos" tabindex="0">
               <table><thead><tr><th scope="col">Producto</th><th scope="col">Categoría</th><th scope="col">Precio</th><th scope="col">Estado</th>@if (token()) { <th scope="col">Acciones</th> }</tr></thead>
                 <tbody>@for (product of visibleProducts(); track product.id) {
-                  <tr><th scope="row">{{ product.name }}</th><td>{{ product.categoryName }}</td><td>{{ product.priceUsd | currency:'USD':'symbol':'1.2-2' }}</td><td><span class="status" [class.inactive]="!product.active">{{ product.active ? 'Activo' : 'Inactivo' }}</span> <button type="button" class="cambiar-estado" (click)="cambiarEstado(product)">{{ product.active ? 'Desactivar' : 'Activar' }}</button></td>@if (token()) { <td class="acciones-producto"><button type="button" class="accion-editar" [attr.aria-label]="'Editar ' + product.name" (click)="abrirAccion('editar', product)">Editar</button> <button type="button" class="accion-eliminar" [attr.aria-label]="'Eliminar ' + product.name" (click)="abrirAccion('eliminar', product)">Eliminar</button> <button type="button" class="accion-historial" [attr.aria-label]="'Historial de precios de ' + product.name" (click)="abrirAccion('historial', product)">Historial de precios</button></td> }</tr>
+                  <tr><th scope="row">{{ product.name }}</th><td>{{ product.categoryName }}</td><td>{{ product.priceUsd | currency:'USD':'symbol':'1.2-2' }}</td><td><span class="status" [class.inactive]="!product.active">{{ product.active ? 'Activo' : 'Inactivo' }}</span> <button type="button" class="cambiar-estado" (click)="cambiarEstado(product)">{{ product.active ? 'Desactivar' : 'Activar' }}</button></td>@if (token()) { <td class="acciones-producto"><button type="button" class="accion-destacar" [attr.aria-label]="(destacados().includes(product.id) ? 'Quitar de destacados ' : 'Destacar ') + product.name" [attr.aria-pressed]="destacados().includes(product.id)" [disabled]="estadoDestacados() !== 'listo' || ocupandoDestacados() || (!destacados().includes(product.id) && (destacados().length === 8 || !product.active))" (click)="alternarDestacado(product)">{{ destacados().includes(product.id) ? 'Quitar de destacados' : 'Destacar' }}</button> <button type="button" class="accion-editar" [attr.aria-label]="'Editar ' + product.name" (click)="abrirAccion('editar', product)">Editar</button> <button type="button" class="accion-eliminar" [attr.aria-label]="'Eliminar ' + product.name" (click)="abrirAccion('eliminar', product)">Eliminar</button> <button type="button" class="accion-historial" [attr.aria-label]="'Historial de precios de ' + product.name" (click)="abrirAccion('historial', product)">Historial de precios</button></td> }</tr>
                 }</tbody>
               </table>
             </div>
@@ -172,6 +183,69 @@ export class AdminCatalogComponent {
   readonly stateFilter = signal<StateFilter>('todos');
   readonly stockFilter = signal<StockFilter>('todos');
   readonly categoryFilter = signal('');
+  readonly destacados = signal<string[]>([]);
+  readonly estadoDestacados = signal<'sin_consulta' | 'cargando' | 'listo' | 'error'>('sin_consulta');
+  readonly errorDestacados = signal('');
+  readonly ocupandoDestacados = signal(false);
+  private generacionDestacados = 0;
+
+  constructor() {
+    effect(() => {
+      const token = this.token();
+      const estado = this.loadState();
+      const generacion = ++this.generacionDestacados;
+      this.destacados.set([]);
+      this.estadoDestacados.set('sin_consulta');
+      if (token && estado === 'ready') void this.cargarDestacados(token, generacion);
+    });
+  }
+
+  private async cargarDestacados(token: string, generacion: number): Promise<void> {
+    this.estadoDestacados.set('cargando');
+    this.errorDestacados.set('');
+    try {
+      const ids = await new AdminProductosService(() => token).obtenerDestacados();
+      if (generacion !== this.generacionDestacados) return;
+      this.destacados.set(ids);
+      this.estadoDestacados.set('listo');
+    } catch (error) {
+      if (generacion !== this.generacionDestacados) return;
+      if (error instanceof ErrorProductosApi && error.estado === 401) this.sessionExpired.emit();
+      this.errorDestacados.set(mensajeProductos(error));
+      this.estadoDestacados.set('error');
+    }
+  }
+
+  recargarDestacados(): void {
+    if (!this.token() || this.loadState() !== 'ready' || this.ocupandoDestacados()) return;
+    void this.cargarDestacados(this.token(), ++this.generacionDestacados);
+  }
+
+  async alternarDestacado(producto: AdminProductView): Promise<void> {
+    if (!this.token() || this.loadState() !== 'ready' || this.estadoDestacados() !== 'listo' || this.ocupandoDestacados()) return;
+    const actual = this.destacados();
+    const marcado = actual.includes(producto.id);
+    if (!marcado && (!producto.active || actual.length >= 8)) return;
+    const ids = marcado ? actual.filter(id => id !== producto.id) : [...actual, producto.id];
+    const generacion = this.generacionDestacados;
+    const token = this.token();
+    this.ocupandoDestacados.set(true);
+    this.busy.emit(true);
+    try {
+      const confirmado = await new AdminProductosService(() => token).guardarDestacados(ids);
+      if (generacion !== this.generacionDestacados) return;
+      this.destacados.set(confirmado);
+      this.catalogChanged.emit(marcado ? 'Producto quitado de destacados.' : 'Producto destacado.');
+    } catch (error) {
+      if (generacion !== this.generacionDestacados) return;
+      if (error instanceof ErrorProductosApi && error.estado === 401) this.sessionExpired.emit();
+      this.errorDestacados.set(mensajeProductos(error));
+      this.estadoDestacados.set('error');
+    } finally {
+      this.ocupandoDestacados.set(false);
+      this.busy.emit(false);
+    }
+  }
 
   readonly visibleProducts = computed(() => this.products().filter(product =>
     this.matches(product.name) &&

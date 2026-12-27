@@ -162,3 +162,35 @@ describe('AdminProductosService.historialPrecios', () => {
     await expect(servicio.historialPrecios('7', 1)).rejects.toEqual(new ErrorProductosApi(estado, codigo));
   });
 });
+
+describe('AdminProductosService: destacados', () => {
+  it('consulta y guarda ids ordenados sin parámetros ajenos, con Bearer y sin caché', async () => {
+    const solicitar = vi.fn(async (_ruta: string, opciones: RequestInit) => json({ ids: opciones.method === 'GET' ? ['2', '1'] : ['2', '1', '3'] }));
+    const servicio = new AdminProductosService(() => 'token-ficticio', solicitar as typeof fetch);
+    expect(await servicio.obtenerDestacados()).toEqual(['2', '1']);
+    expect(await servicio.guardarDestacados(['2', '1', '3'])).toEqual(['2', '1', '3']);
+    expect(solicitar.mock.calls.map(([ruta]) => ruta)).toEqual(['/api/admin/productos-destacados', '/api/admin/productos-destacados']);
+    expect(solicitar.mock.calls[0][1]).toMatchObject({ method: 'GET', cache: 'no-store', headers: { Authorization: 'Bearer token-ficticio' } });
+    expect(solicitar.mock.calls[1][1]).toMatchObject({ method: 'PUT', cache: 'no-store', headers: { Authorization: 'Bearer token-ficticio', 'Content-Type': 'application/json' } });
+    expect(JSON.parse(solicitar.mock.calls[1][1].body as string)).toEqual({ ids: ['2', '1', '3'] });
+  });
+
+  it('valida ids antes de enviar y rechaza respuestas ambiguas sin confirmar cambios', async () => {
+    const solicitar = vi.fn();
+    const servicio = new AdminProductosService(() => 't', solicitar as unknown as typeof fetch);
+    for (const ids of [['1', '1'], ['0'], ['x'], Array.from({ length: 9 }, (_, i) => String(i + 1))]) {
+      await expect(servicio.guardarDestacados(ids)).rejects.toMatchObject({ codigo: 'entrada_invalida' });
+    }
+    expect(solicitar).not.toHaveBeenCalled();
+    for (const respuesta of [{ ids: ['1', '1'] }, { ids: ['x'] }, { ids: Array.from({ length: 9 }, (_, i) => String(i + 1)) }, {}, { ids: ['2', '1'] }]) {
+      await expect(new AdminProductosService(() => 't', vi.fn(async () => json(respuesta)) as typeof fetch).guardarDestacados(['1', '2'])).rejects.toMatchObject({ codigo: 'respuesta_invalida' });
+    }
+    await expect(new AdminProductosService(() => 't', vi.fn(async () => json({ ids: 'no' })) as typeof fetch).obtenerDestacados()).rejects.toMatchObject({ codigo: 'respuesta_invalida' });
+  });
+
+  it.each([[401, 'sesion_no_valida'], [403, 'sin_permiso'], [404, 'no_encontrado'], [503, 'no_disponible']] as const)('conserva errores %s %s de GET y PUT', async (estado, codigo) => {
+    const servicio = new AdminProductosService(() => 't', vi.fn(async () => json({ error: codigo }, estado)) as typeof fetch);
+    await expect(servicio.obtenerDestacados()).rejects.toEqual(new ErrorProductosApi(estado, codigo));
+    await expect(servicio.guardarDestacados(['1'])).rejects.toEqual(new ErrorProductosApi(estado, codigo));
+  });
+});
