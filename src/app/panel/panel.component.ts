@@ -1,4 +1,4 @@
-import { Component, HostListener, computed, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { AdminCatalogComponent } from '../admin-catalog/admin-catalog.component';
 import type { AdminCategoryView, AdminProductView, AdminStockView } from '../admin-catalog/admin-catalog.component';
 import { AdminOrdersComponent } from '../admin-orders/admin-orders.component';
@@ -10,6 +10,7 @@ import { AdminDashboardComponent } from '../admin-dashboard/admin-dashboard.comp
 import { AdminReportesComponent } from '../admin-reportes/admin-reportes.component';
 import { AdminPagosComponent } from '../admin-pagos/admin-pagos.component';
 import { AdminNotificacionesComponent } from '../admin-notificaciones/admin-notificaciones.component';
+import { PushBeamsAdminService } from '../admin-notificaciones/push-beams-admin.service';
 import { AdminIvaComponent } from '../admin-iva/admin-iva.component';
 import { AdminVentasComponent } from '../admin-ventas/admin-ventas.component';
 import { AdminPerdidasComponent } from '../admin-perdidas/admin-perdidas.component';
@@ -82,6 +83,7 @@ class ErrorApi extends Error {
 export class PanelComponent {
   // La credencial vive solo en memoria: al recargar la página hay que volver a entrar.
   private token = '';
+  private readonly push = inject(PushBeamsAdminService);
   // Revelación inicial: una vez por arranque; se omite con movimiento reducido.
   readonly intro = signal(typeof window !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   private readonly finIntro = setTimeout(() => this.intro.set(false), 3000);
@@ -169,9 +171,13 @@ export class PanelComponent {
   salir(): void {
     if (this.pedidoOcupado()) return;
     void this.ejecutar(async () => {
+      try { await this.push.desactivar(); } catch {}
       await this.api('DELETE', 'sesion').finally(() => this.descartarSesion());
     });
   }
+
+  @HostListener('window:focus')
+  alRecuperarFoco(): void { if (this.autenticado()) void this.push.comprobarPermiso(); }
 
   cambiarEstado({ id, active }: { id: string; active: boolean }): void {
     void this.ejecutar(async () => {
@@ -271,6 +277,7 @@ export class PanelComponent {
   }
 
   private descartarSesion(): void {
+    void this.push.desactivar().catch(() => undefined);
     this.token = '';
     this.pedidoOcupado.set(false);
     this.autenticado.set(false);

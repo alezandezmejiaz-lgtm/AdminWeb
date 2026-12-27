@@ -25,10 +25,10 @@ describe('plantillas de Cloudflare Pages para AdminWeb', () => {
     expect(cabeceras?.get('Cross-Origin-Opener-Policy')).toBe('same-origin');
     const csp = cabeceras?.get('Content-Security-Policy') ?? '';
     expect(csp).toContain("default-src 'self'");
-    expect(csp).toContain("script-src 'self'");
+    expect(csp.split(';').map(directiva => directiva.trim()).filter(directiva => directiva.startsWith('script-src '))).toEqual(["script-src 'self' https://js.pusher.com"]);
     expect(csp).toContain("style-src 'self' 'unsafe-inline'");
     expect(csp).toContain("img-src 'self' data: blob:");
-    expect(csp.split(';').map(directiva => directiva.trim()).filter(directiva => directiva.startsWith('connect-src '))).toEqual(["connect-src 'self' __API_ORIGEN__"]);
+    expect(csp.split(';').map(directiva => directiva.trim()).filter(directiva => directiva.startsWith('connect-src '))).toEqual(["connect-src 'self' __API_ORIGEN__ https://*.pushnotifications.pusher.com"]);
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("base-uri 'self'");
     expect(csp).toContain("form-action 'self'");
@@ -56,7 +56,7 @@ describe('plantillas de Cloudflare Pages para AdminWeb', () => {
 
   it('no incluye secretos ni orígenes HTTPS reales en las plantillas', async () => {
     const contenido = [await plantillas('./_headers.plantilla'), await plantillas('./_redirects')].join('\n');
-    expect(contenido).not.toMatch(/https?:\/\//i);
+    expect(contenido.match(/https?:\/\/[^\s;]+/gi)?.sort()).toEqual(['https://*.pushnotifications.pusher.com', 'https://js.pusher.com']);
     expect(contenido).not.toMatch(/(?:secret|password|contrasena|token|authorization|api[_-]?key)\s*[:=]/i);
   });
 });

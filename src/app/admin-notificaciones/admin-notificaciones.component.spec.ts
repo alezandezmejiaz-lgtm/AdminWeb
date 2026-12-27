@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdminNotificacionesComponent } from './admin-notificaciones.component';
+import { BEAMS_ADMIN_COMPATIBLE, BEAMS_ADMIN_INSTANCIA, BEAMS_ADMIN_SDK } from './push-beams-admin.service';
 
 const noLeida = { id_notificacion: '6', titulo: 'Pedido nuevo', mensaje: 'Pedido PED-FICTICIO registrado', tipo: 'pedido_nuevo', leida: false, fecha: '2027-01-16T09:00:00.000Z' };
 const leida = { ...noLeida, id_notificacion: '5', leida: true };
@@ -89,5 +90,37 @@ describe('AdminNotificacionesComponent (dobles HTTP declarados)', () => {
     await fixture.componentInstance.cargarLista();
     expect(vencida).toHaveBeenCalledOnce();
     expect(fixture.componentInstance.pagina()).toBeNull();
+  });
+
+  it('muestra control accesible y conserva la bandeja cuando activa y desactiva los avisos', async () => {
+    const sdk = { start: vi.fn(async () => undefined), setUserId: vi.fn(async () => undefined), stop: vi.fn(async () => undefined) };
+    const cargar = vi.fn(async () => ({ Client: class { start = sdk.start; setUserId = sdk.setUserId; stop = sdk.stop; } }));
+    TestBed.configureTestingModule({ providers: [
+      { provide: BEAMS_ADMIN_INSTANCIA, useValue: 'instancia-publica' },
+      { provide: BEAMS_ADMIN_COMPATIBLE, useValue: () => true },
+      { provide: BEAMS_ADMIN_SDK, useValue: cargar },
+    ] });
+    vi.stubGlobal('Notification', { permission: 'granted' });
+    const solicitar = vi.fn(async (ruta: string) => ruta.endsWith('/beams-token') ?
+      json({ token: `cabecera.${btoa(JSON.stringify({ sub: 'admin_1' }))}.firma` }) :
+      json({ datos: [noLeida], paginacion: { pagina: 1, limite: 20, total: 1 }, no_leidas: 1 }));
+    vi.stubGlobal('fetch', solicitar);
+    const fixture = TestBed.createComponent(AdminNotificacionesComponent);
+    await preparar(fixture);
+    let html = fixture.nativeElement as HTMLElement;
+    const estado = html.querySelector('[aria-live="polite"]');
+    expect(estado?.textContent).toContain('desactivados');
+    expect(cargar).not.toHaveBeenCalled();
+    const boton = Array.from(html.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Activar avisos en este navegador');
+    expect(boton).toBeDefined();
+    boton!.click();
+    await vi.waitFor(() => { fixture.detectChanges(); expect(fixture.componentInstance.push.estado()).toBe('activo'); });
+    html = fixture.nativeElement as HTMLElement;
+    expect(estado?.textContent).toContain('activos');
+    expect(html.textContent).toContain('Pedido nuevo');
+    Array.from(html.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Desactivar avisos')!.click();
+    await vi.waitFor(() => { fixture.detectChanges(); expect(fixture.componentInstance.push.estado()).toBe('inactivo'); });
+    expect(sdk.stop).toHaveBeenCalledOnce();
+    expect(html.textContent).toContain('Pedido nuevo');
   });
 });

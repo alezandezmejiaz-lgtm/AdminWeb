@@ -1,5 +1,6 @@
-import { Component, OnInit, computed, input, output, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { AdminNotificacionesService, ErrorNotificacionesApi, PaginaNotificaciones, mensajeNotificaciones } from './admin-notificaciones.service';
+import { PushBeamsAdminService } from './push-beams-admin.service';
 
 type EstadoCarga = 'cargando' | 'listo' | 'error' | 'sin_permiso';
 type Filtro = 'todas' | 'no_leidas';
@@ -16,6 +17,22 @@ export class AdminNotificacionesComponent implements OnInit {
   readonly confirmando = output<boolean>();
   readonly noLeidasCambio = output<number>();
   private readonly servicio = new AdminNotificacionesService(() => this.token());
+  readonly push = inject(PushBeamsAdminService);
+  readonly mensajePush = computed(() => {
+    const mensajes = {
+      no_configurado: 'Los avisos de este navegador aún no están configurados. La bandeja permanece disponible.',
+      no_disponible: 'Este navegador no admite avisos push seguros. Consulte la bandeja interna.',
+      inactivo: 'Los avisos de este navegador están desactivados. La bandeja interna sigue disponible.',
+      activando: 'Activando avisos en este navegador…',
+      activo: 'Los avisos están activos en este navegador.',
+      bloqueado: 'El navegador bloqueó las notificaciones. Revise sus permisos; la bandeja interna sigue disponible.',
+      pendiente_servidor: 'El servicio de avisos aún no está configurado en el servidor. Consulte la bandeja interna.',
+      error: this.push.error() === 'sin_permiso' ? 'Su cuenta no tiene permiso para activar avisos.' :
+        this.push.error() === 'sesion_no_valida' ? 'La sesión terminó. Inicie sesión nuevamente.' :
+        this.push.error() || 'No se pudieron activar los avisos. Consulte la bandeja interna y vuelva a intentar.',
+    };
+    return mensajes[this.push.estado()];
+  });
 
   readonly estadoLista = signal<EstadoCarga>('cargando');
   readonly pagina = signal<PaginaNotificaciones | null>(null);
@@ -33,6 +50,14 @@ export class AdminNotificacionesComponent implements OnInit {
   }
 
   ngOnInit(): void { void this.cargarLista(); }
+
+  async activarPush(): Promise<void> {
+    const credencial = this.token();
+    await this.push.activar(credencial, () => !!credencial && this.token() === credencial);
+    if (this.push.error() === 'sesion_no_valida') this.sesionVencida.emit();
+  }
+
+  async desactivarPush(): Promise<void> { await this.push.desactivar(); }
 
   private fallo(error: unknown): void {
     if (error instanceof ErrorNotificacionesApi && error.estado === 401) {

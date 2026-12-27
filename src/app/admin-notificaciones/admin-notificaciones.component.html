@@ -4,6 +4,17 @@
     <h1 id="titulo-notificaciones">Notificaciones</h1>
     <p>Avisos propios de esta cuenta. La bandeja se registra aunque el envío push no esté disponible.</p>
   </header>
+  <div class="tarjeta avisos-navegador" aria-labelledby="titulo-avisos-navegador">
+    <div>
+      <h2 id="titulo-avisos-navegador">Avisos del navegador</h2>
+      <p aria-live="polite" aria-atomic="true">{{ mensajePush() }}</p>
+    </div>
+    @if (push.estado() === 'activo' || push.estado() === 'error') {
+      <button class="boton secundario" type="button" (click)="desactivarPush()">Desactivar avisos</button>
+    } @else if (push.estado() !== 'no_configurado' && push.estado() !== 'no_disponible' && push.estado() !== 'activando' && push.estado() !== 'bloqueado') {
+      <button class="boton" type="button" (click)="activarPush()">Activar avisos en este navegador</button>
+    }
+  </div>
   @if (error()) { <p class="alerta error" role="alert">{{ error() }}</p> }
   @if (aviso()) { <p class="alerta exito" role="status">{{ aviso() }}</p> }
 

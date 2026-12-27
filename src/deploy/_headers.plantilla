@@ -5,7 +5,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   Cross-Origin-Opener-Policy: same-origin
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' __API_ORIGEN__; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://js.pusher.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' __API_ORIGEN__ https://*.pushnotifications.pusher.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
   Cache-Control: no-store
 
 /index.html

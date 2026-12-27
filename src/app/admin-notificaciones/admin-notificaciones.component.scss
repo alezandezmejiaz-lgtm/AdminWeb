@@ -5,6 +5,9 @@
 .encabezado p { margin: .25rem 0; color: var(--texto-secundario); }
 .contexto { color: var(--primario) !important; font-size: .8rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .tarjeta { margin: 0 0 1rem; padding: 1.25rem; border: 1px solid var(--borde); border-radius: 12px; background: #fff; }
+.avisos-navegador { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.avisos-navegador h2 { margin: 0 0 .4rem; font-size: 1.15rem; }
+.avisos-navegador p { margin: 0; max-width: 65ch; color: var(--texto-secundario); }
 .filtros { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .segmentado { display: flex; border: 1px solid var(--primario); border-radius: 8px; overflow: hidden; }
 .segmentado button { min-height: 44px; padding: .55rem 1rem; border: 0; background: #fff; color: var(--primario); font: inherit; font-weight: 600; cursor: pointer; }
