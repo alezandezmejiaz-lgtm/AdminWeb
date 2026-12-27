@@ -239,3 +239,47 @@ describe('AdminCatalogComponent: acciones de producto', () => {
     expect(fixture.nativeElement.querySelector('app-admin-producto-acciones')).toBeNull();
   });
 });
+
+describe('AdminCatalogComponent: acciones de categoría', () => {
+  const categoria = { id: '7', name: 'Cervezas', description: 'Descripción', active: true, productCount: 2 };
+
+  it('oculta las operaciones sin sesión y muestra nombre accesible para cada acción con sesión', async () => {
+    const fixture = TestBed.createComponent(AdminCatalogComponent);
+    fixture.componentRef.setInput('loadState', 'ready');
+    fixture.componentRef.setInput('categories', [categoria]);
+    await fixture.whenStable();
+    (fixture.nativeElement.querySelectorAll('.sections button')[1] as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.acciones-producto')).toBeNull();
+    fixture.componentRef.setInput('token', 'ficticio');
+    await fixture.whenStable();
+    const botones = Array.from(fixture.nativeElement.querySelectorAll('.acciones-producto button')) as HTMLButtonElement[];
+    expect(botones.map(b => b.textContent?.trim())).toEqual(['Editar', 'Desactivar', 'Eliminar']);
+    expect(botones.map(b => b.getAttribute('aria-label'))).toEqual(['Editar Cervezas', 'Desactivar Cervezas', 'Eliminar Cervezas']);
+    expect(botones.every(b => b.type === 'button')).toBe(true);
+    botones[0].click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-admin-categoria-acciones h2')?.textContent).toBe('Editar categoría');
+    fixture.componentInstance.abrirAccionCategoria('eliminar', categoria);
+    expect(fixture.componentInstance.accionCategoria()?.modo).toBe('editar');
+  });
+
+  it('notifica al contenedor para recargar después de la operación y muestra Activar si está inactiva', async () => {
+    const fixture = TestBed.createComponent(AdminCatalogComponent);
+    const emitir = vi.fn();
+    fixture.componentInstance.catalogChanged.subscribe(emitir);
+    fixture.componentRef.setInput('loadState', 'ready');
+    fixture.componentRef.setInput('categories', [{ ...categoria, active: false }]);
+    fixture.componentRef.setInput('token', 'ficticio');
+    await fixture.whenStable();
+    (fixture.nativeElement.querySelectorAll('.sections button')[1] as HTMLButtonElement).click();
+    await fixture.whenStable();
+    const boton = fixture.nativeElement.querySelectorAll('.acciones-producto button')[1] as HTMLButtonElement;
+    expect(boton.textContent?.trim()).toBe('Activar');
+    boton.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-admin-categoria-acciones h2')?.textContent).toBe('Activar categoría');
+    fixture.componentInstance.alCambiar('Categoría activada.');
+    expect(emitir).toHaveBeenCalledWith('Categoría activada.');
+  });
+});

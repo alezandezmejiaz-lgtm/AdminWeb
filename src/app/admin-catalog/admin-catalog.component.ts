@@ -1,6 +1,7 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, computed, input, output, signal } from '@angular/core';
 import { AdminProductoAccionesComponent, ModoAccionProducto } from './admin-producto-acciones.component';
+import { AdminCategoriaAccionesComponent, ModoAccionCategoria } from './admin-categoria-acciones.component';
 
 /** Modelos de presentación; no representan contratos de la API ni autorizan operaciones. */
 export interface AdminProductView {
@@ -38,7 +39,7 @@ type StockStatus = 'error' | 'agotado' | 'bajo' | 'disponible';
 @Component({
   selector: 'app-admin-catalog',
   standalone: true,
-  imports: [CurrencyPipe, AdminProductoAccionesComponent],
+  imports: [CurrencyPipe, AdminProductoAccionesComponent, AdminCategoriaAccionesComponent],
   template: `
     <section class="management" aria-labelledby="catalog-title">
       <header class="heading">
@@ -114,9 +115,9 @@ type StockStatus = 'error' | 'agotado' | 'bajo' | 'disponible';
           <h2>Categorías <small>{{ visibleCategories().length }} en esta consulta</small></h2>
           @if (visibleCategories().length) {
             <div class="table-scroll" role="region" aria-label="Listado de categorías" tabindex="0">
-              <table><thead><tr><th scope="col">Categoría</th><th scope="col">Descripción</th><th scope="col">Productos registrados</th><th scope="col">Estado</th></tr></thead>
+              <table><thead><tr><th scope="col">Categoría</th><th scope="col">Descripción</th><th scope="col">Productos registrados</th><th scope="col">Estado</th>@if (token()) { <th scope="col">Acciones</th> }</tr></thead>
                 <tbody>@for (category of visibleCategories(); track category.id) {
-                  <tr><th scope="row">{{ category.name }}</th><td>{{ category.description || 'Sin descripción' }}</td><td>{{ category.productCount ?? 'No disponible' }}</td><td><span class="status" [class.inactive]="!category.active">{{ category.active ? 'Activa' : 'Inactiva' }}</span></td></tr>
+                  <tr><th scope="row">{{ category.name }}</th><td>{{ category.description || 'Sin descripción' }}</td><td>{{ category.productCount ?? 'No disponible' }}</td><td><span class="status" [class.inactive]="!category.active">{{ category.active ? 'Activa' : 'Inactiva' }}</span></td>@if (token()) { <td class="acciones-producto"><button type="button" [attr.aria-label]="'Editar ' + category.name" (click)="abrirAccionCategoria('editar', category)">Editar</button> <button type="button" [attr.aria-label]="(category.active ? 'Desactivar ' : 'Activar ') + category.name" (click)="abrirAccionCategoria('estado', category)">{{ category.active ? 'Desactivar' : 'Activar' }}</button> <button type="button" [attr.aria-label]="'Eliminar ' + category.name" (click)="abrirAccionCategoria('eliminar', category)">Eliminar</button></td> }</tr>
                 }</tbody>
               </table>
             </div>
@@ -143,6 +144,9 @@ type StockStatus = 'error' | 'agotado' | 'bajo' | 'disponible';
       @if (accion(); as actual) {
         <app-admin-producto-acciones [token]="token()" [modo]="actual.modo" [producto]="actual.producto" [categorias]="categories()" (cerrar)="accion.set(null)" (cambiado)="alCambiar($event)" (sesionVencida)="sessionExpired.emit()" (confirmando)="busy.emit($event)" />
       }
+      @if (accionCategoria(); as actual) {
+        <app-admin-categoria-acciones [token]="token()" [modo]="actual.modo" [categoria]="actual.categoria" (cerrar)="accionCategoria.set(null)" (cambiado)="alCambiar($event)" (sesionVencida)="sessionExpired.emit()" (confirmando)="busy.emit($event)" />
+      }
     </section>
   `,
   styleUrl: './admin-catalog.component.scss',
@@ -156,6 +160,7 @@ export class AdminCatalogComponent {
   readonly sessionExpired = output<void>();
   readonly busy = output<boolean>();
   readonly accion = signal<{ modo: ModoAccionProducto; producto: AdminProductView } | null>(null);
+  readonly accionCategoria = signal<{ modo: ModoAccionCategoria; categoria: AdminCategoryView } | null>(null);
   readonly categories = input<readonly AdminCategoryView[]>([]);
   readonly stock = input<readonly AdminStockView[]>([]);
   /** El contenedor debe indicar 'ready' solo tras una consulta autorizada; no es una comprobación de permisos. */
@@ -204,7 +209,11 @@ export class AdminCatalogComponent {
   }
 
   abrirAccion(modo: ModoAccionProducto, producto: AdminProductView): void {
-    if (this.accion() === null) this.accion.set({ modo, producto });
+    if (this.accion() === null && this.accionCategoria() === null) this.accion.set({ modo, producto });
+  }
+
+  abrirAccionCategoria(modo: ModoAccionCategoria, categoria: AdminCategoryView): void {
+    if (this.token() && this.accion() === null && this.accionCategoria() === null) this.accionCategoria.set({ modo, categoria });
   }
 
   cambiarEstado(producto: AdminProductView): void {
