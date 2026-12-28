@@ -103,6 +103,8 @@ export class PanelComponent {
   private readonly restablecimiento = new RestablecimientoService();
   readonly categorias = signal<Categoria[]>([]);
   readonly productos = signal<Producto[]>([]);
+  private recargaEnCurso: Promise<void> | null = null;
+  private tokenRecarga = '';
 
   readonly vistaProductos = computed<AdminProductView[]>(() =>
     this.productos().map((p) => ({
@@ -194,6 +196,14 @@ export class PanelComponent {
     void this.ejecutar(async () => {
       await this.recargar();
       this.aviso.set(mensaje);
+    });
+  }
+
+  actualizarCatalogoExterno(): void {
+    if (!this.autenticado() || !this.token || this.seccion() !== 'catalogo') return;
+    void this.recargar().catch(error => {
+      if (error instanceof ErrorApi && error.codigo === 'sesion_no_valida') this.descartarSesion();
+      else this.error.set('No se pudo actualizar el catálogo. Vuelva a consultar.');
     });
   }
 
@@ -300,9 +310,17 @@ export class PanelComponent {
   }
 
   private async recargar(): Promise<void> {
-    const datos = await this.api<{ categorias: Categoria[]; productos: Producto[] }>('GET', 'catalogo');
-    this.categorias.set(datos.categorias);
-    this.productos.set(datos.productos);
+    if (this.recargaEnCurso && this.tokenRecarga === this.token) return this.recargaEnCurso;
+    const token = this.token;
+    const peticion = (async () => {
+      const datos = await this.api<{ categorias: Categoria[]; productos: Producto[] }>('GET', 'catalogo');
+      if (token !== this.token) return;
+      this.categorias.set(datos.categorias);
+      this.productos.set(datos.productos);
+    })();
+    this.tokenRecarga = token;
+    this.recargaEnCurso = peticion;
+    try { await peticion; } finally { if (this.recargaEnCurso === peticion) this.recargaEnCurso = null; }
   }
 
   abrirRecuperacion(dialogo: HTMLDialogElement): void {

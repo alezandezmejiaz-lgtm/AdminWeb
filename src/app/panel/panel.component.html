@@ -221,6 +221,7 @@
                 (toggleProduct)="cambiarEstado($event)"
                 [token]="credencialPedidos()"
                 (catalogChanged)="actualizarCatalogo($event)"
+                (actualizar)="actualizarCatalogoExterno()"
                 (sessionExpired)="sesionPedidosVencida()"
                 (busy)="pedidoOcupado.set($event)"
               />

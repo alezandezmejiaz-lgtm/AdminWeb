@@ -1,8 +1,9 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, computed, effect, input, output, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, effect, inject, input, output, signal } from '@angular/core';
 import { AdminProductoAccionesComponent, ModoAccionProducto } from './admin-producto-acciones.component';
 import { AdminCategoriaAccionesComponent, ModoAccionCategoria } from './admin-categoria-acciones.component';
 import { AdminProductosService, ErrorProductosApi, mensajeProductos } from './admin-productos.service';
+import { EventosCatalogoService } from '../panel/eventos-catalogo.service';
 
 /** Modelos de presentación; no representan contratos de la API ni autorizan operaciones. */
 export interface AdminProductView {
@@ -60,6 +61,7 @@ type StockStatus = 'error' | 'agotado' | 'bajo' | 'disponible';
       }
 
       @if (loadState() === 'ready') {
+      @if (nuevos()) { <p class="notice" role="status">Hay cambios nuevos. Termine o cierre la edición para actualizar el listado.</p> }
       <nav class="sections" aria-label="Secciones de gestión">
         <button type="button" [attr.aria-pressed]="section() === 'productos'" (click)="choose('productos')">Productos</button>
         <button type="button" [attr.aria-pressed]="section() === 'categorias'" (click)="choose('categorias')">Categorías</button>
@@ -154,21 +156,24 @@ type StockStatus = 'error' | 'agotado' | 'bajo' | 'disponible';
       }
       }
       @if (accion(); as actual) {
-        <app-admin-producto-acciones [token]="token()" [modo]="actual.modo" [producto]="actual.producto" [categorias]="categories()" (cerrar)="accion.set(null)" (cambiado)="alCambiar($event)" (sesionVencida)="sessionExpired.emit()" (confirmando)="busy.emit($event)" />
+        <app-admin-producto-acciones [token]="token()" [modo]="actual.modo" [producto]="actual.producto" [categorias]="categories()" (cerrar)="cerrarAccion()" (cambiado)="alCambiar($event)" (sesionVencida)="sessionExpired.emit()" (confirmando)="busy.emit($event)" />
       }
       @if (accionCategoria(); as actual) {
-        <app-admin-categoria-acciones [token]="token()" [modo]="actual.modo" [categoria]="actual.categoria" (cerrar)="accionCategoria.set(null)" (cambiado)="alCambiar($event)" (sesionVencida)="sessionExpired.emit()" (confirmando)="busy.emit($event)" />
+        <app-admin-categoria-acciones [token]="token()" [modo]="actual.modo" [categoria]="actual.categoria" (cerrar)="cerrarAccionCategoria()" (cambiado)="alCambiar($event)" (sesionVencida)="sessionExpired.emit()" (confirmando)="busy.emit($event)" />
       }
     </section>
   `,
   styleUrl: './admin-catalog.component.scss',
 })
-export class AdminCatalogComponent {
+export class AdminCatalogComponent implements OnInit, OnDestroy {
+  private readonly eventos = inject(EventosCatalogoService);
+  private cancelarEventos?: () => void;
   readonly products = input<readonly AdminProductView[]>([]);
   /** Solicita activar o desactivar; el contenedor llama al Backend, que autoriza la operación. */
   readonly toggleProduct = output<{ id: string; active: boolean }>();
   readonly token = input('');
   readonly catalogChanged = output<string>();
+  readonly actualizar = output<void>();
   readonly sessionExpired = output<void>();
   readonly busy = output<boolean>();
   readonly accion = signal<{ modo: ModoAccionProducto; producto: AdminProductView } | null>(null);
@@ -189,6 +194,7 @@ export class AdminCatalogComponent {
   readonly errorDestacados = signal('');
   readonly ocupandoDestacados = signal(false);
   readonly imagenesFallidas = signal<ReadonlyMap<string, string>>(new Map());
+  readonly nuevos = signal(false);
   private generacionDestacados = 0;
 
   imagenFallida(producto: AdminProductView): boolean {
@@ -208,6 +214,35 @@ export class AdminCatalogComponent {
       this.estadoDestacados.set('sin_consulta');
       if (token && estado === 'ready') void this.cargarDestacados(token, generacion);
     });
+  }
+
+  ngOnInit(): void {
+    if (this.token()) this.cancelarEventos = this.eventos.escuchar('catalogo', () => {
+      if (this.accion() || this.accionCategoria()) this.nuevos.set(true);
+      else {
+        this.actualizar.emit();
+        this.recargarDestacados();
+      }
+    });
+  }
+
+  ngOnDestroy(): void { this.cancelarEventos?.(); }
+
+  cerrarAccion(): void {
+    this.accion.set(null);
+    this.aplicarPendientes();
+  }
+
+  cerrarAccionCategoria(): void {
+    this.accionCategoria.set(null);
+    this.aplicarPendientes();
+  }
+
+  private aplicarPendientes(): void {
+    if (!this.nuevos()) return;
+    this.nuevos.set(false);
+    this.actualizar.emit();
+    this.recargarDestacados();
   }
 
   private async cargarDestacados(token: string, generacion: number): Promise<void> {

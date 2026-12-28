@@ -1,5 +1,6 @@
-import { Component, ElementRef, Injector, OnInit, afterNextRender, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, OnDestroy, OnInit, afterNextRender, inject, input, output, signal, viewChild } from '@angular/core';
 import { AdminConfiguracionService, CambioConfiguracion, ConfiguracionNegocio, DiaHorario, ErrorConfiguracionApi, Horarios, mensajeConfiguracion } from './admin-configuracion.service';
+import { EventosCatalogoService } from '../panel/eventos-catalogo.service';
 
 export const DIAS_SEMANA = [
   { dia: 1, nombre: 'Lunes' }, { dia: 2, nombre: 'Martes' }, { dia: 3, nombre: 'Miércoles' },
@@ -16,12 +17,14 @@ const CONTROL = /[\u0000-\u001f\u007f]/u;
   templateUrl: './admin-configuracion.component.html',
   styleUrl: './admin-configuracion.component.scss',
 })
-export class AdminConfiguracionComponent implements OnInit {
+export class AdminConfiguracionComponent implements OnInit, OnDestroy {
   readonly token = input.required<string>();
   readonly sesionVencida = output<void>();
   readonly confirmando = output<boolean>();
   private readonly servicio = new AdminConfiguracionService(() => this.token());
   private readonly injector = inject(Injector);
+  private readonly eventos = inject(EventosCatalogoService);
+  private cancelarEventos?: () => void;
   readonly titulo = viewChild<ElementRef<HTMLElement>>('titulo');
   readonly configuracion = signal<ConfiguracionNegocio | null>(null);
   readonly estado = signal<'cargando' | 'listo' | 'error' | 'sin_fila' | 'sin_permiso'>('cargando');
@@ -31,9 +34,19 @@ export class AdminConfiguracionComponent implements OnInit {
   readonly aviso = signal('');
   readonly ocupado = signal(false);
   readonly pendientes = signal<CambioConfiguracion | null>(null);
+  readonly sucio = signal(false);
+  readonly nuevos = signal(false);
   private secuencia = 0;
 
-  ngOnInit(): void { void this.cargar(); }
+  ngOnInit(): void {
+    void this.cargar();
+    this.cancelarEventos = this.eventos.escuchar('negocio', () => {
+      if (this.sucio() || this.ocupado() || this.pendientes()) this.nuevos.set(true);
+      else void this.cargar(true);
+    });
+  }
+
+  ngOnDestroy(): void { this.cancelarEventos?.(); }
 
   fecha(fecha: string): string {
     const instante = new Date(fecha);
@@ -53,6 +66,7 @@ export class AdminConfiguracionComponent implements OnInit {
   }
 
   cambiarDia(dia: number, evento: Event): void {
+    this.sucio.set(true);
     const siguientes = new Set(this.abiertos());
     if ((evento.target as HTMLInputElement).checked) siguientes.add(dia);
     else siguientes.delete(dia);
@@ -77,23 +91,29 @@ export class AdminConfiguracionComponent implements OnInit {
     }
   }
 
-  async cargar(): Promise<void> {
-    if (this.ocupado()) return;
+  async cargar(silencioso = false): Promise<void> {
+    if (this.ocupado() || (silencioso && (this.sucio() || this.pendientes()))) return;
     const n = ++this.secuencia;
-    this.estado.set('cargando');
-    this.configuracion.set(null);
-    this.pendientes.set(null);
+    if (!silencioso) {
+      this.estado.set('cargando');
+      this.configuracion.set(null);
+      this.pendientes.set(null);
+      this.sucio.set(false);
+      this.nuevos.set(false);
+    }
     this.error.set('');
-    this.aviso.set('');
+    if (!silencioso) this.aviso.set('');
     try {
       const resultado = await this.servicio.consultar();
       if (n !== this.secuencia) return;
+      if (silencioso && (this.sucio() || this.pendientes())) { this.nuevos.set(true); return; }
       this.configuracion.set(resultado);
       this.abiertos.set(new Set(this.diasLaborables(resultado.horarios.dias).map(item => item.dia)));
       this.estado.set('listo');
+      this.nuevos.set(false);
     } catch (error) {
       if (n !== this.secuencia) return;
-      this.estado.set('error');
+      if (!silencioso) this.estado.set('error');
       this.fallo(error);
     }
   }
@@ -178,6 +198,7 @@ export class AdminConfiguracionComponent implements OnInit {
       this.abiertos.set(new Set(this.diasLaborables(resultado.configuracion.horarios.dias).map(item => item.dia)));
       this.aviso.set(resultado.cambio ? 'Configuración actualizada según el servidor.' : 'El servidor confirmó que la configuración ya tenía esos valores; no hubo cambios.');
       this.pendientes.set(null);
+      this.sucio.set(false);
       dialogo.close();
       afterNextRender(() => this.titulo()?.nativeElement.focus(), { injector: this.injector });
     } catch (error) {
@@ -193,6 +214,7 @@ export class AdminConfiguracionComponent implements OnInit {
     } finally {
       this.ocupado.set(false);
       this.confirmando.emit(false);
+      if (this.nuevos() && !this.sucio() && !this.pendientes()) void this.cargar(true);
     }
   }
 }

@@ -2,6 +2,7 @@
   <header><p class="sobretitulo">Administración · Existencias</p><h1 id="titulo-inventario">Inventario</h1><p>Las cantidades y estados definitivos provienen del servidor.</p></header>
   @if (error()) { <p class="mensaje error" role="alert">{{ error() }}</p> }
   @if (aviso()) { <p class="mensaje" role="status">{{ aviso() }}</p> }
+  @if (nuevos()) { <p class="mensaje" role="status">Hay cambios nuevos. Cierre el formulario para actualizar el inventario.</p> }
   <section class="tarjeta" aria-labelledby="titulo-listado">
     <h2 #tituloListado id="titulo-listado" tabindex="-1">Existencias</h2>
     <form class="filtros" (submit)="filtrar($event)">
@@ -46,8 +47,9 @@
       }
     </section>
   }
-  <dialog #confirmacion aria-labelledby="titulo-confirmacion" (close)="operacion.set(null)">
+  <dialog #confirmacion aria-labelledby="titulo-confirmacion" (close)="alCerrar()">
     <h2 id="titulo-confirmacion">Confirmar cambio de inventario</h2>
+    @if (nuevos()) { <p class="mensaje" role="status">Hay cambios nuevos. Cierre el formulario para actualizar el inventario.</p> }
     @if (operacion(); as pendiente) {
       <p>Producto: {{ producto()?.nombre }}. @switch (pendiente) { @case ('entrada') {Registrar entrada.} @case ('salida') {Registrar salida.} @case ('ajuste') {Registrar ajuste con signo: positivo suma, negativo resta.} @case ('minimo') {Definir el nivel mínimo.} }</p>
       <p>El servidor comprueba existencias, permisos y reglas definitivas. Si hay un fallo de conexión, consulte el historial antes de volver a intentar.</p>

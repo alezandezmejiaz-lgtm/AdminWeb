@@ -6,11 +6,12 @@
   </header>
   @if (error()) { <p class="mensaje error" role="alert">{{ error() }}</p> }
   @if (aviso()) { <p class="mensaje exito" role="status">{{ aviso() }}</p> }
+  @if (nuevos()) { <p class="mensaje" role="status">Hay cambios nuevos. Guarde o descarte sus cambios para actualizar la configuración.</p> }
   @if (estado() === 'cargando') { <p role="status">Cargando configuración autorizada…</p> }
   @if (estado() === 'error') { <button class="boton secundario" type="button" (click)="cargar()">Volver a consultar la configuración</button> }
   @if (configuracion(); as actual) {
     <div class="meta"><span>Última actualización: {{ fecha(actual.actualizada_en) }}</span><span>Datos bancarios: {{ actual.datos_bancarios === '[redactado]' ? 'configurado' : 'no configurado' }}</span></div>
-    <form class="formulario" (submit)="preparar($event, confirmacion)">
+    <form class="formulario" (input)="sucio.set(true)" (change)="sucio.set(true)" (submit)="preparar($event, confirmacion)">
       <fieldset class="tarjeta datos-comerciales">
         <legend>Información comercial</legend>
         <div class="campos">
@@ -59,6 +60,7 @@
   }
   <dialog #confirmacion aria-labelledby="titulo-confirmacion" (close)="pendientes.set(null)">
     <h2 id="titulo-confirmacion">Confirmar actualización</h2>
+    @if (nuevos()) { <p class="mensaje" role="status">Hay cambios nuevos. Revise antes de confirmar.</p> }
     <p>Se enviarán únicamente los campos modificados. El servidor verificará permisos y reglas antes de aplicar cualquier cambio.</p>
     @if (pendientes(); as cambios) {
       <p>Campos a actualizar: {{ camposCambiados(cambios) }}</p>

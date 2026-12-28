@@ -1,5 +1,6 @@
-import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, OnDestroy, OnInit, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { AdminInventarioService, ErrorInventarioApi, EstadoExistencia, Existencia, PaginaExistencias, PaginaMovimientos, TipoManual, mensajeInventario } from './admin-inventario.service';
+import { EventosCatalogoService } from '../panel/eventos-catalogo.service';
 
 type Operacion = TipoManual | 'minimo';
 
@@ -15,12 +16,14 @@ const ESTADOS: Record<EstadoExistencia, string> = {
   templateUrl: './admin-inventario.component.html',
   styleUrl: './admin-inventario.component.scss',
 })
-export class AdminInventarioComponent implements OnInit {
+export class AdminInventarioComponent implements OnInit, OnDestroy {
   readonly token = input.required<string>();
   readonly sesionVencida = output<void>();
   readonly confirmando = output<boolean>();
   private readonly servicio = new AdminInventarioService(() => this.token());
   private readonly injector = inject(Injector);
+  private readonly eventos = inject(EventosCatalogoService);
+  private cancelarEventos?: () => void;
   readonly tituloDetalle = viewChild<ElementRef<HTMLElement>>('tituloDetalle');
   readonly tituloListado = viewChild<ElementRef<HTMLElement>>('tituloListado');
   readonly pagina = signal<PaginaExistencias | null>(null);
@@ -37,13 +40,48 @@ export class AdminInventarioComponent implements OnInit {
   readonly error = signal('');
   readonly errorConfirmacion = signal('');
   readonly aviso = signal('');
+  readonly nuevos = signal(false);
   readonly etiquetas = ESTADOS;
   readonly ultimaPagina = computed(() => Math.max(1, Math.ceil((this.pagina()?.total ?? 0) / (this.pagina()?.limite || 20))));
   readonly ultimaPaginaHistorial = computed(() => Math.max(1, Math.ceil((this.historial()?.total ?? 0) / (this.historial()?.limite || 20))));
   private secuenciaLista = 0;
   private secuenciaHistorial = 0;
+  private refrescoEnCurso: Promise<void> | null = null;
 
-  ngOnInit(): void { void this.cargarLista(); }
+  ngOnInit(): void {
+    void this.cargarLista();
+    this.cancelarEventos = this.eventos.escuchar('catalogo', () => {
+      if (this.operacion() || this.ocupado()) this.nuevos.set(true);
+      else void this.refrescar();
+    });
+  }
+
+  ngOnDestroy(): void { this.cancelarEventos?.(); }
+
+  private async refrescar(): Promise<void> {
+    if (this.refrescoEnCurso) return this.refrescoEnCurso;
+    const trabajo = (async () => {
+      await this.cargarLista(false);
+      if (this.operacion() || this.ocupado()) { this.nuevos.set(true); return; }
+      const seleccionado = this.producto();
+      if (seleccionado) {
+        const vigente = this.pagina()?.existencias.find(item => item.id_producto === seleccionado.id_producto);
+        if (vigente) this.producto.set(vigente);
+        await this.cargarMovimientos(false);
+      }
+    })();
+    this.refrescoEnCurso = trabajo;
+    try { await trabajo; } finally {
+      if (this.refrescoEnCurso === trabajo) this.refrescoEnCurso = null;
+      if (this.nuevos() && !this.operacion() && !this.ocupado()) this.aplicarPendientes();
+    }
+  }
+
+  private aplicarPendientes(): void {
+    if (!this.nuevos() || this.refrescoEnCurso) return;
+    this.nuevos.set(false);
+    void this.refrescar();
+  }
 
   fechaLocal(fecha: string): string {
     const instante = new Date(fecha);
@@ -70,7 +108,7 @@ export class AdminInventarioComponent implements OnInit {
   async cargarLista(limpiarMensajes = true): Promise<void> {
     const n = ++this.secuenciaLista;
     this.cargando.set(true);
-    this.pagina.set(null);
+    if (limpiarMensajes) this.pagina.set(null);
     if (limpiarMensajes) this.error.set('');
     try {
       const pagina = await this.servicio.listar({ pagina: this.paginaActual(), limite: 20, ...(this.estado() ? { estado: this.estado() as EstadoExistencia } : {}), ...(this.q() ? { q: this.q() } : {}) });
@@ -122,7 +160,7 @@ export class AdminInventarioComponent implements OnInit {
     if (!producto) return;
     const n = ++this.secuenciaHistorial;
     this.cargandoHistorial.set(true);
-    this.historial.set(null);
+    if (limpiarMensajes) this.historial.set(null);
     if (limpiarMensajes) this.error.set('');
     try {
       const historial = await this.servicio.movimientos(producto.id_producto, this.paginaHistorial());
@@ -152,6 +190,12 @@ export class AdminInventarioComponent implements OnInit {
     dialogo.querySelector('form')?.reset();
     this.operacion.set(null);
     dialogo.close();
+    this.aplicarPendientes();
+  }
+
+  alCerrar(): void {
+    this.operacion.set(null);
+    if (!this.ocupado()) this.aplicarPendientes();
   }
 
   private numero(texto: string, operacion: Operacion): number | null {
@@ -207,6 +251,7 @@ export class AdminInventarioComponent implements OnInit {
     } finally {
       this.ocupado.set(false);
       this.confirmando.emit(false);
+      if (!this.operacion()) this.aplicarPendientes();
     }
   }
 }
