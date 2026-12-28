@@ -11,12 +11,12 @@
   @if (configuracion(); as actual) {
     <div class="meta"><span>Última actualización: {{ fecha(actual.actualizada_en) }}</span><span>Datos bancarios: {{ actual.datos_bancarios === '[redactado]' ? 'configurado' : 'no configurado' }}</span></div>
     <form class="formulario" (submit)="preparar($event, confirmacion)">
-      <fieldset class="tarjeta">
+      <fieldset class="tarjeta datos-comerciales">
         <legend>Información comercial</legend>
         <div class="campos">
-          <label>Nombre comercial <input name="nombre_comercial" [value]="actual.nombre_comercial" maxlength="150" required [disabled]="ocupado()" /></label>
-          <label>Dirección <input name="direccion" [value]="actual.direccion ?? ''" maxlength="255" [disabled]="ocupado()" /></label>
-          <label>Teléfono <input name="telefono" type="tel" [value]="actual.telefono ?? ''" maxlength="20" [disabled]="ocupado()" aria-describedby="ayuda-telefono" /></label>
+          <div class="campo-comercial"><label>Nombre comercial <input name="nombre_comercial" [value]="actual.nombre_comercial" maxlength="150" required [disabled]="ocupado()" /></label></div>
+          <div class="campo-comercial"><label>Dirección <input name="direccion" [value]="actual.direccion ?? ''" maxlength="255" [disabled]="ocupado()" /></label></div>
+          <div class="campo-comercial"><label>Teléfono <input name="telefono" type="tel" [value]="actual.telefono ?? ''" maxlength="20" [disabled]="ocupado()" aria-describedby="ayuda-telefono" /></label></div>
         </div>
         <p id="ayuda-telefono" class="ayuda">Teléfono: de 7 a 15 dígitos; se admiten espacios, guiones, paréntesis y + inicial. Deje dirección o teléfono vacíos para quitarlos.</p>
       </fieldset>
@@ -35,16 +35,16 @@
         </div>
       </fieldset>
       <div class="pareja">
-        <fieldset class="tarjeta">
+        <fieldset class="tarjeta opciones-configuracion">
           <legend>Modalidades</legend>
-          <label class="casilla"><input type="checkbox" name="retiro" [checked]="actual.modalidades.retiro" [disabled]="ocupado()" /> Retiro en el local</label>
-          <label class="casilla"><input type="checkbox" name="domicilio" [checked]="actual.modalidades.domicilio !== false" [disabled]="ocupado()" /> Entrega a domicilio</label>
+          <label class="casilla"><input type="checkbox" name="retiro" [checked]="actual.modalidades.retiro" [disabled]="ocupado()" /> <span>Retiro en el local</span></label>
+          <label class="casilla"><input type="checkbox" name="domicilio" [checked]="actual.modalidades.domicilio !== false" [disabled]="ocupado()" /> <span>Entrega a domicilio</span></label>
           <p class="ayuda">La cobertura y las condiciones de entrega las verifica el Backend.</p>
         </fieldset>
-        <fieldset class="tarjeta">
+        <fieldset class="tarjeta opciones-configuracion">
           <legend>Métodos de pago</legend>
-          <label class="casilla"><input type="checkbox" name="efectivo" [checked]="actual.metodos_pago.efectivo" [disabled]="ocupado() || actual.metodos_pago.banca_movil" /> Efectivo</label>
-          <label class="casilla"><input type="checkbox" [checked]="actual.metodos_pago.banca_movil" disabled /> Banca móvil</label>
+          <label class="casilla"><input type="checkbox" name="efectivo" [checked]="actual.metodos_pago.efectivo" [disabled]="ocupado() || actual.metodos_pago.banca_movil" /> <span>Efectivo</span></label>
+          <label class="casilla"><input type="checkbox" [checked]="actual.metodos_pago.banca_movil" disabled /> <span>Banca móvil</span></label>
           <p class="ayuda">La activación de banca móvil no está habilitada. La verificación de transferencias siempre es manual.</p>
           @if (actual.metodos_pago.banca_movil) { <p class="ayuda" role="status">El servidor informa banca móvil activa; los métodos de pago no pueden editarse desde esta vista.</p> }
         </fieldset>
