@@ -20,6 +20,55 @@ const json = (datos: object, estado = 200) => new Response(JSON.stringify(datos)
 
 afterEach(() => vi.unstubAllGlobals());
 
+describe('PanelComponent: imagen real del catálogo administrativo', () => {
+  it('usa el origen de la API y recarga la miniatura tras actualizar la fotografía', async () => {
+    const anterior = 'imagenes/11111111-1111-4111-8111-111111111111.webp';
+    const nueva = 'imagenes/22222222-2222-4222-8222-222222222222.webp';
+    let imagen = anterior;
+    let consultas = 0;
+    const solicitar = vi.fn(async (ruta: string, opciones?: RequestInit) => {
+      if (ruta === '/api/admin/sesion') return json({ token: TOKEN_FICTICIO });
+      if (ruta === '/api/admin/catalogo') {
+        consultas++;
+        return json({ categorias: [{ id: '1', nombre: 'Categoría', descripcion: '', activo: true }], productos: [{ id: '7', idCategoria: '1', categoria: 'Categoría', nombre: 'Botella de prueba', precio: 15.5, activo: true, stock: 3, minimo: 1, imagen_url: imagen }] });
+      }
+      if (ruta === '/api/admin/productos-destacados') return json({ ids: [] });
+      if (ruta === '/api/admin/notificaciones?pagina=1&limite=1') return json({ no_leidas: 0 });
+      if (ruta === '/api/admin/productos/7' && opciones?.method === 'PUT') {
+        expect(JSON.parse(opciones.body as string).imagenBase64).toBeTruthy();
+        imagen = nueva;
+        return json({ id: '7', cambio: true, campos: ['imagen'], producto: { id: '7', idCategoria: '1', nombre: 'Botella de prueba', precio: '15.50', activo: true } });
+      }
+      throw new Error('Ruta inesperada en el doble HTTP.');
+    });
+    vi.stubGlobal('fetch', solicitar);
+    const fixture = TestBed.createComponent(PanelComponent);
+    fixture.componentInstance.intro.set(false);
+    fixture.detectChanges();
+    const acceso = fixture.nativeElement.querySelector('.formulario-acceso form') as HTMLFormElement;
+    (acceso.elements.namedItem('correo') as HTMLInputElement).value = 'admin-ficticio@example.invalid';
+    (acceso.elements.namedItem('contrasena') as HTMLInputElement).value = 'clave-ficticia';
+    acceso.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    const miniatura = () => fixture.nativeElement.querySelector('app-admin-catalog tbody img') as HTMLImageElement | null;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(miniatura()?.src).toBe(`${new URL('/api/admin/catalogo', window.location.href).origin}/${anterior}`);
+    });
+    (fixture.nativeElement.querySelector('app-admin-catalog .accion-editar') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const edicion = fixture.nativeElement.querySelector('app-admin-producto-acciones form') as HTMLFormElement;
+    const archivo = edicion.elements.namedItem('imagen') as HTMLInputElement;
+    Object.defineProperty(archivo, 'files', { value: [new File(['imagen de prueba'], 'foto.webp', { type: 'image/webp' })] });
+    edicion.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(miniatura()?.src).toBe(`${new URL('/api/admin/catalogo', window.location.href).origin}/${nueva}`);
+    });
+    expect(consultas).toBe(2);
+    expect(solicitar.mock.calls.some(([ruta, opciones]) => ruta === '/api/admin/productos/7' && opciones?.method === 'PUT')).toBe(true);
+  });
+});
+
 describe('PanelComponent + AdminOrdersComponent: 401 con dobles HTTP', () => {
   it.each(['E6', 'E7', 'E8'] as const)('descarta sesión en el padre y oculta pedidos ante 401 de %s', async (etapa) => {
     const rutas = { E6: '/api/admin/pedidos?', E7: '/api/admin/pedidos/12', E8: '/api/admin/pedidos/12/confirmacion' };

@@ -35,6 +35,7 @@ interface Producto {
   activo: boolean;
   stock: number;
   minimo: number;
+  imagen_url: string | null;
 }
 
 // Productos de demostración: nombre, categoría, presentación, precio, existencias y nombre del archivo.
@@ -111,6 +112,8 @@ export class PanelComponent {
       categoryName: p.categoria,
       priceUsd: p.precio,
       active: p.activo,
+      imageUrl: typeof p.imagen_url === 'string' && /^imagenes\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/i.test(p.imagen_url)
+        ? `${new URL('/api/admin/catalogo', window.location.href).origin}/${p.imagen_url}` : null,
     })),
   );
   readonly productosIva = computed(() => this.productos().map((p) => ({ id: p.id, name: p.nombre })));

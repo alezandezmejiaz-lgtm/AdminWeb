@@ -12,6 +12,7 @@ export interface AdminProductView {
   readonly categoryName: string;
   readonly priceUsd: number;
   readonly active: boolean;
+  readonly imageUrl?: string | null;
 }
 
 export interface AdminCategoryView {
@@ -116,7 +117,7 @@ type StockStatus = 'error' | 'agotado' | 'bajo' | 'disponible';
             <div class="table-scroll" role="region" aria-label="Listado de productos" tabindex="0">
               <table><thead><tr><th scope="col">Producto</th><th scope="col">Categoría</th><th scope="col">Precio</th><th scope="col">Estado</th>@if (token()) { <th scope="col">Acciones</th> }</tr></thead>
                 <tbody>@for (product of visibleProducts(); track product.id) {
-                  <tr><th scope="row">{{ product.name }}</th><td>{{ product.categoryName }}</td><td>{{ product.priceUsd | currency:'USD':'symbol':'1.2-2' }}</td><td><span class="status" [class.inactive]="!product.active">{{ product.active ? 'Activo' : 'Inactivo' }}</span> <button type="button" class="cambiar-estado" (click)="cambiarEstado(product)">{{ product.active ? 'Desactivar' : 'Activar' }}</button></td>@if (token()) { <td class="acciones-producto"><button type="button" class="accion-destacar" [attr.aria-label]="(destacados().includes(product.id) ? 'Quitar de destacados ' : 'Destacar ') + product.name" [attr.aria-pressed]="destacados().includes(product.id)" [disabled]="estadoDestacados() !== 'listo' || ocupandoDestacados() || (!destacados().includes(product.id) && (destacados().length === 8 || !product.active))" (click)="alternarDestacado(product)">{{ destacados().includes(product.id) ? 'Quitar de destacados' : 'Destacar' }}</button> <button type="button" class="accion-editar" [attr.aria-label]="'Editar ' + product.name" (click)="abrirAccion('editar', product)">Editar</button> <button type="button" class="accion-eliminar" [attr.aria-label]="'Eliminar ' + product.name" (click)="abrirAccion('eliminar', product)">Eliminar</button> <button type="button" class="accion-historial" [attr.aria-label]="'Historial de precios de ' + product.name" (click)="abrirAccion('historial', product)">Historial de precios</button></td> }</tr>
+                  <tr><th scope="row"><span class="producto-nombre">@if (product.imageUrl && !imagenFallida(product)) { <img class="miniatura" [src]="product.imageUrl" [alt]="product.name" width="48" height="48" loading="lazy" (error)="marcarImagenFallida(product)" /> } @else { <span class="miniatura sin-imagen" role="img" aria-label="Sin imagen">Sin imagen</span> }<span>{{ product.name }}</span></span></th><td>{{ product.categoryName }}</td><td>{{ product.priceUsd | currency:'USD':'symbol':'1.2-2' }}</td><td><span class="status" [class.inactive]="!product.active">{{ product.active ? 'Activo' : 'Inactivo' }}</span> <button type="button" class="cambiar-estado" (click)="cambiarEstado(product)">{{ product.active ? 'Desactivar' : 'Activar' }}</button></td>@if (token()) { <td class="acciones-producto"><button type="button" class="accion-destacar" [attr.aria-label]="(destacados().includes(product.id) ? 'Quitar de destacados ' : 'Destacar ') + product.name" [attr.aria-pressed]="destacados().includes(product.id)" [disabled]="estadoDestacados() !== 'listo' || ocupandoDestacados() || (!destacados().includes(product.id) && (destacados().length === 8 || !product.active))" (click)="alternarDestacado(product)">{{ destacados().includes(product.id) ? 'Quitar de destacados' : 'Destacar' }}</button> <button type="button" class="accion-editar" [attr.aria-label]="'Editar ' + product.name" (click)="abrirAccion('editar', product)">Editar</button> <button type="button" class="accion-eliminar" [attr.aria-label]="'Eliminar ' + product.name" (click)="abrirAccion('eliminar', product)">Eliminar</button> <button type="button" class="accion-historial" [attr.aria-label]="'Historial de precios de ' + product.name" (click)="abrirAccion('historial', product)">Historial de precios</button></td> }</tr>
                 }</tbody>
               </table>
             </div>
@@ -187,7 +188,16 @@ export class AdminCatalogComponent {
   readonly estadoDestacados = signal<'sin_consulta' | 'cargando' | 'listo' | 'error'>('sin_consulta');
   readonly errorDestacados = signal('');
   readonly ocupandoDestacados = signal(false);
+  readonly imagenesFallidas = signal<ReadonlyMap<string, string>>(new Map());
   private generacionDestacados = 0;
+
+  imagenFallida(producto: AdminProductView): boolean {
+    return this.imagenesFallidas().get(producto.id) === producto.imageUrl;
+  }
+
+  marcarImagenFallida(producto: AdminProductView): void {
+    if (producto.imageUrl) this.imagenesFallidas.update(actual => new Map(actual).set(producto.id, producto.imageUrl!));
+  }
 
   constructor() {
     effect(() => {

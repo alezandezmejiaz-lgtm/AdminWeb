@@ -16,6 +16,39 @@ async function actualizarFiltros(
 }
 
 describe('AdminCatalogComponent (consulta aislada)', () => {
+  it('muestra miniatura proporcionada y marcador accesible para productos sin fotografía o con error de carga', async () => {
+    const fixture = TestBed.createComponent(AdminCatalogComponent);
+    const imagen = 'https://admin.example.invalid/imagenes/11111111-1111-4111-8111-111111111111.webp';
+    fixture.componentRef.setInput('loadState', 'ready');
+    fixture.componentRef.setInput('products', [
+      { id: '1', name: 'Botella de prueba', categoryId: '1', categoryName: 'Categoría', priceUsd: 4, active: true, imageUrl: imagen },
+      { id: '2', name: 'Sin foto', categoryId: '1', categoryName: 'Categoría', priceUsd: 3, active: true, imageUrl: null },
+    ]);
+    await fixture.whenStable();
+    const filas = fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLTableRowElement>;
+    const miniatura = filas[0].querySelector('img')!;
+    expect(miniatura.getAttribute('src')).toBe(imagen);
+    expect(miniatura.alt).toBe('Botella de prueba');
+    expect(miniatura.getAttribute('loading')).toBe('lazy');
+    expect(miniatura.width).toBe(48);
+    expect(miniatura.height).toBe(48);
+    expect(getComputedStyle(miniatura).objectFit).toBe('contain');
+    expect(getComputedStyle(miniatura).width).toBe('48px');
+    expect(getComputedStyle(miniatura).height).toBe('48px');
+    expect(filas[1].querySelector('img')).toBeNull();
+    expect(filas[1].querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Sin imagen');
+    miniatura.dispatchEvent(new Event('error'));
+    await fixture.whenStable();
+    expect(filas[0].querySelector('img')).toBeNull();
+    expect(filas[0].querySelector('[role="img"]')?.textContent).toBe('Sin imagen');
+    expect(filas[0].textContent).toContain('Botella de prueba');
+    fixture.componentRef.setInput('products', [
+      { id: '1', name: 'Botella de prueba', categoryId: '1', categoryName: 'Categoría', priceUsd: 4, active: true, imageUrl: imagen.replace('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222') },
+    ]);
+    await fixture.whenStable();
+    expect(filas[0].querySelector('img')?.getAttribute('src')).toContain('22222222-2222-4222-8222-222222222222.webp');
+  });
+
   it('distingue desconexión, carga, error, no autorizado y vacío sin filtrar datos no autorizados', async () => {
     const fixture = TestBed.createComponent(AdminCatalogComponent);
     fixture.componentRef.setInput('products', [
